@@ -1,0 +1,1 @@
+"""SMARTSCHOOL backend application package."""
