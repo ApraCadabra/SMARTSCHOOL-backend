@@ -12,6 +12,7 @@ from app.models.people import Teacher
 from app.models.teaching import ClassSubject, Day, Session, Subject, TeacherAvailability
 from app.repositories.academic import AcademicRepository
 from app.repositories.audit_logs import AuditLogRepository
+from app.repositories.homework import HomeworkRepository
 from app.repositories.people import PeopleRepository
 from app.repositories.teaching import TeachingRepository
 from app.schemas.classSubject import ClassSubjectCreateRequest, ClassSubjectUpdateRequest
@@ -31,6 +32,7 @@ class TeachingService:
         self.teaching = TeachingRepository(session)
         self.academic = AcademicRepository(session)
         self.people = PeopleRepository(session)
+        self.homework = HomeworkRepository(session)
         self.audit_logs = AuditLogRepository(session)
 
     async def list_subjects(
@@ -286,6 +288,11 @@ class TeachingService:
         class_subject = await self.teaching.get_class_subject(class_subject_id, for_update=True)
         if class_subject is None:
             raise NotFoundError("Class subject not found", code="CLASS_SUBJECT_NOT_FOUND")
+        if await self.homework.has_homework_for_class_subject(class_subject_id):
+            raise ConflictError(
+                "Class subject is referenced by homework",
+                code="CLASS_SUBJECT_HOMEWORK_IN_USE",
+            )
         await self.teaching.delete_class_subject(class_subject)
         await self._audit("CLASS_SUBJECT_DELETED", actor, "class_subjects", class_subject_id)
 

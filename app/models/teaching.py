@@ -23,6 +23,7 @@ from app.db.base import Base
 
 if TYPE_CHECKING:
     from app.models.academic import Class
+    from app.models.homework import Homework
     from app.models.people import Teacher
 
 BIGINT = BigInteger().with_variant(Integer, "sqlite")
@@ -89,6 +90,7 @@ class ClassSubject(Base):
     class_: Mapped["Class"] = relationship(back_populates="class_subjects", lazy="selectin")
     subject: Mapped[Subject] = relationship(back_populates="class_subjects", lazy="selectin")
     teacher: Mapped["Teacher"] = relationship(back_populates="class_subjects", lazy="selectin")
+    homeworks: Mapped[list["Homework"]] = relationship(back_populates="class_subject")
 
 
 class Day(Base):

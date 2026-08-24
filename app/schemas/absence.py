@@ -4,13 +4,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, model_validator
 
+from app.core.constants import AttendanceStatus
 from app.schemas.common import AtLeastOneFieldModel, ORMModel, PositiveId
-
-
-class AttendanceStatus(StrEnum):
-    ABSENT = "ABSENT"
-    EXCUSED_ABSENCE = "EXCUSED_ABSENCE"
-    LATE = "LATE"
 
 
 class CompleteAttendanceStatus(StrEnum):
@@ -27,12 +22,7 @@ class AttendanceFields(BaseModel):
 
     @model_validator(mode="after")
     def validate_status_fields(self) -> "AttendanceFields":
-        if self.status is AttendanceStatus.LATE and self.arrival_time is None:
-            raise ValueError("arrival_time is required when status is LATE")
-        if self.status is AttendanceStatus.EXCUSED_ABSENCE and not (
-            self.reason and self.reason.strip()
-        ):
-            raise ValueError("reason is required when status is EXCUSED_ABSENCE")
+        validate_attendance_values(self.status, self.reason, self.arrival_time)
         return self
 
 
@@ -54,13 +44,9 @@ class AttendanceExceptionUpdateRequest(AtLeastOneFieldModel):
     arrival_time: Time | None = None
 
     @model_validator(mode="after")
-    def validate_supplied_status(self) -> "AttendanceExceptionUpdateRequest":
-        if self.status is AttendanceStatus.LATE and self.arrival_time is None:
-            raise ValueError("arrival_time is required when setting status to LATE")
-        if self.status is AttendanceStatus.EXCUSED_ABSENCE and not (
-            self.reason and self.reason.strip()
-        ):
-            raise ValueError("reason is required when setting status to EXCUSED_ABSENCE")
+    def reject_null_status(self) -> "AttendanceExceptionUpdateRequest":
+        if "status" in self.model_fields_set and self.status is None:
+            raise ValueError("status may not be null")
         return self
 
 
@@ -93,3 +79,15 @@ class ClassAttendance(ORMModel):
     class_id: PositiveId
     date: Date
     students: list[StudentAttendanceStatus]
+
+
+def validate_attendance_values(
+    status: AttendanceStatus,
+    reason: str | None,
+    arrival_time: Time | None,
+) -> None:
+    """Validate the complete exception state without querying the database."""
+    if status is AttendanceStatus.LATE and arrival_time is None:
+        raise ValueError("arrival_time is required when status is LATE")
+    if status is AttendanceStatus.EXCUSED_ABSENCE and not (reason and reason.strip()):
+        raise ValueError("reason is required when status is EXCUSED_ABSENCE")

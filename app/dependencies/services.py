@@ -9,7 +9,9 @@ from app.core.config import Settings, get_settings
 from app.core.rate_limit import login_rate_limiter
 from app.db.session import get_db
 from app.services.academic import AcademicService
+from app.services.attendance import AttendanceService
 from app.services.auth import AuthService
+from app.services.homework import HomeworkService
 from app.services.people import PeopleService
 from app.services.rbac import RBACService
 from app.services.teaching import TeachingService
@@ -40,6 +42,14 @@ def get_people_service(session: DatabaseSession, settings: ApplicationSettings) 
 
 def get_academic_service(session: DatabaseSession) -> AcademicService:
     return AcademicService(session)
+
+
+def get_attendance_service(session: DatabaseSession) -> AttendanceService:
+    return AttendanceService(session)
+
+
+def get_homework_service(session: DatabaseSession) -> HomeworkService:
+    return HomeworkService(session)
 
 
 def get_teaching_service(

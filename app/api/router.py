@@ -3,8 +3,10 @@
 from fastapi import APIRouter
 
 from app.api.routes.academic import router as academic_router
+from app.api.routes.attendance import router as attendance_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.health import router as health_router
+from app.api.routes.homework import router as homework_router
 from app.api.routes.people import router as people_router
 from app.api.routes.rbac import router as rbac_router
 from app.api.routes.teaching import router as teaching_router
@@ -18,3 +20,5 @@ api_router.include_router(rbac_router)
 api_router.include_router(people_router)
 api_router.include_router(academic_router)
 api_router.include_router(teaching_router)
+api_router.include_router(attendance_router)
+api_router.include_router(homework_router)
