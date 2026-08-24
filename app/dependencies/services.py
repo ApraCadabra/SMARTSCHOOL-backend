@@ -11,10 +11,12 @@ from app.db.session import get_db
 from app.services.academic import AcademicService
 from app.services.attendance import AttendanceService
 from app.services.auth import AuthService
+from app.services.grading import GradingService
 from app.services.homework import HomeworkService
 from app.services.people import PeopleService
 from app.services.rbac import RBACService
 from app.services.teaching import TeachingService
+from app.services.timetable import TimetableService
 from app.services.users import UserService
 
 DatabaseSession = Annotated[AsyncSession, Depends(get_db)]
@@ -52,8 +54,16 @@ def get_homework_service(session: DatabaseSession) -> HomeworkService:
     return HomeworkService(session)
 
 
+def get_grading_service(session: DatabaseSession) -> GradingService:
+    return GradingService(session)
+
+
 def get_teaching_service(
     session: DatabaseSession,
     settings: ApplicationSettings,
 ) -> TeachingService:
     return TeachingService(session, settings)
+
+
+def get_timetable_service(session: DatabaseSession) -> TimetableService:
+    return TimetableService(session)

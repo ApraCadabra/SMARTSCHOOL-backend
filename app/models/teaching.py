@@ -23,8 +23,10 @@ from app.db.base import Base
 
 if TYPE_CHECKING:
     from app.models.academic import Class
+    from app.models.grading import Grade
     from app.models.homework import Homework
     from app.models.people import Teacher
+    from app.models.timetable import Timetable
 
 BIGINT = BigInteger().with_variant(Integer, "sqlite")
 
@@ -49,6 +51,7 @@ class Subject(Base):
     )
 
     class_subjects: Mapped[list["ClassSubject"]] = relationship(back_populates="subject")
+    grades: Mapped[list["Grade"]] = relationship(back_populates="subject")
 
 
 Index(
@@ -91,6 +94,7 @@ class ClassSubject(Base):
     subject: Mapped[Subject] = relationship(back_populates="class_subjects", lazy="selectin")
     teacher: Mapped["Teacher"] = relationship(back_populates="class_subjects", lazy="selectin")
     homeworks: Mapped[list["Homework"]] = relationship(back_populates="class_subject")
+    timetable_entries: Mapped[list["Timetable"]] = relationship(back_populates="class_subject")
 
 
 class Day(Base):
@@ -137,6 +141,7 @@ class Session(Base):
         back_populates="session",
         cascade="all, delete-orphan",
     )
+    timetable_entries: Mapped[list["Timetable"]] = relationship(back_populates="session")
 
 
 class TeacherAvailability(Base):

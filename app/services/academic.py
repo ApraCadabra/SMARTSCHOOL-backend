@@ -10,6 +10,7 @@ from app.models.academic import AcademicYear, Class, Enrollment
 from app.repositories.academic import AcademicRepository
 from app.repositories.attendance import AttendanceRepository
 from app.repositories.audit_logs import AuditLogRepository
+from app.repositories.grading import GradingRepository
 from app.repositories.homework import HomeworkRepository
 from app.repositories.people import PeopleRepository
 from app.repositories.teaching import TeachingRepository
@@ -29,6 +30,7 @@ class AcademicService:
         self.teaching = TeachingRepository(session)
         self.attendance = AttendanceRepository(session)
         self.homework = HomeworkRepository(session)
+        self.grading = GradingRepository(session)
         self.audit_logs = AuditLogRepository(session)
 
     async def list_academic_years(self, *, page: int, page_size: int) -> PagedAcademicYears:
@@ -136,6 +138,10 @@ class AcademicService:
         if await self.academic.academic_year_has_classes(academic_year_id):
             raise ConflictError(
                 "Academic year is referenced by classes", code="ACADEMIC_YEAR_IN_USE"
+            )
+        if await self.grading.academic_year_has_student_grades_or_exams(academic_year_id):
+            raise ConflictError(
+                "Academic year is referenced by grades or exams", code="ACADEMIC_YEAR_IN_USE"
             )
         await self.session.delete(academic_year)
         await self._audit("ACADEMIC_YEAR_DELETED", actor, "academic_years", academic_year_id)
