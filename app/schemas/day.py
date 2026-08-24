@@ -1,18 +1,7 @@
-from enum import StrEnum
-
 from pydantic import BaseModel
 
+from app.core.constants import Weekday
 from app.schemas.common import ORMModel, PositiveId
-
-
-class Weekday(StrEnum):
-    SUNDAY = "SUNDAY"
-    MONDAY = "MONDAY"
-    TUESDAY = "TUESDAY"
-    WEDNESDAY = "WEDNESDAY"
-    THURSDAY = "THURSDAY"
-    FRIDAY = "FRIDAY"
-    SATURDAY = "SATURDAY"
 
 
 class Day(ORMModel):

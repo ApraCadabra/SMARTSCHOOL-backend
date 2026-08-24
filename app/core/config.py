@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     session_inactivity_minutes: int = Field(default=30, gt=0)
     login_rate_limit_attempts: int = Field(default=5, gt=0)
     login_rate_limit_window_seconds: int = Field(default=300, gt=0)
+    teacher_role_name: str = Field(default="Teacher", min_length=1, max_length=50)
+    guardian_role_name: str = Field(default="Guardian", min_length=1, max_length=50)
     sql_echo: bool = False
     log_level: Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"] = "INFO"
 

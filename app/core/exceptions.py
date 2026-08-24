@@ -98,14 +98,14 @@ def register_exception_handlers(application: FastAPI) -> None:
             for error in exc.errors()
         ]
         payload = ValidationErrorResponse(
-            statusCode=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            statusCode=status.HTTP_422_UNPROCESSABLE_CONTENT,
             message="Request validation failed",
             error="Unprocessable Entity",
             code="VALIDATION_ERROR",
             violations=violations,
         )
         return JSONResponse(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             content=payload.model_dump(mode="json", by_alias=True, exclude_none=True),
         )
 

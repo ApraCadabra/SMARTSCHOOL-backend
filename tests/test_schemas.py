@@ -11,9 +11,13 @@ from app.schemas.absence import (
     DailyAttendanceExceptionInput,
     DailyAttendanceSubmitRequest,
 )
+from app.schemas.academic_year import AcademicYearUpdateRequest
 from app.schemas.classes import ClassUpdateRequest
-from app.schemas.student import Gender, StudentCreateRequest
+from app.schemas.classSubject import ClassSubjectUpdateRequest
+from app.schemas.session import SessionUpdateRequest
+from app.schemas.student import Gender, StudentCreateRequest, StudentUpdateRequest
 from app.schemas.studentGrade import StudentGradeCreateRequest
+from app.schemas.subject import SubjectUpdateRequest
 from app.schemas.user import UserUpdateRequest
 
 
@@ -38,6 +42,38 @@ def test_empty_patch_is_rejected() -> None:
 def test_user_patch_rejects_null_non_nullable_field() -> None:
     with pytest.raises(ValidationError, match="name may not be null"):
         UserUpdateRequest(name=None)
+
+
+@pytest.mark.parametrize(
+    ("schema", "payload"),
+    [
+        (AcademicYearUpdateRequest, {"name": None}),
+        (ClassUpdateRequest, {"supervisor_id": None}),
+        (StudentUpdateRequest, {"guardian_id": None}),
+    ],
+)
+def test_people_academic_patch_schemas_reject_null_non_nullable_fields(
+    schema: type,
+    payload: dict[str, object],
+) -> None:
+    with pytest.raises(ValidationError):
+        schema.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    ("schema", "payload"),
+    [
+        (SubjectUpdateRequest, {"name": None}),
+        (ClassSubjectUpdateRequest, {"teacher_id": None}),
+        (SessionUpdateRequest, {"start_time": None}),
+    ],
+)
+def test_teaching_patch_schemas_reject_null_non_nullable_fields(
+    schema: type,
+    payload: dict[str, object],
+) -> None:
+    with pytest.raises(ValidationError):
+        schema.model_validate(payload)
 
 
 def test_late_requires_arrival_time() -> None:
