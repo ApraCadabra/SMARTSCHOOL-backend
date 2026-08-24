@@ -9,10 +9,13 @@ from app.core.config import Settings, get_settings
 from app.core.rate_limit import login_rate_limiter
 from app.db.session import get_db
 from app.services.academic import AcademicService
+from app.services.admin import AdminService
+from app.services.attachments import AttachmentService
 from app.services.attendance import AttendanceService
 from app.services.auth import AuthService
 from app.services.grading import GradingService
 from app.services.homework import HomeworkService
+from app.services.imports import ImportService
 from app.services.people import PeopleService
 from app.services.rbac import RBACService
 from app.services.teaching import TeachingService
@@ -28,6 +31,21 @@ def get_auth_service(
     settings: ApplicationSettings,
 ) -> AuthService:
     return AuthService(session, settings, login_rate_limiter)
+
+
+def get_attachment_service(
+    session: DatabaseSession,
+    settings: ApplicationSettings,
+) -> AttachmentService:
+    return AttachmentService(session, settings)
+
+
+def get_admin_service(session: DatabaseSession, settings: ApplicationSettings) -> AdminService:
+    return AdminService(session, settings)
+
+
+def get_import_service(session: DatabaseSession) -> ImportService:
+    return ImportService(session)
 
 
 def get_user_service(session: DatabaseSession, settings: ApplicationSettings) -> UserService:

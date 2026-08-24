@@ -43,10 +43,14 @@ def seed_grading_context(client: TestClient, seed_account) -> dict[str, object]:
     assigned_user = seed_account(
         email="assigned-grading-teacher@example.com",
         role_name="Teacher",
-        permissions=("student_grades.read", "student_grades.manage"),
+        permissions=("student_grades.read", "student_grades.manage", "reports.read"),
     )
     other_user = add_user_to_existing_role("other-grading-teacher@example.com", "Teacher")
-    guardian_user = seed_account(email="grading-guardian@example.com", role_name="Guardian")
+    guardian_user = seed_account(
+        email="grading-guardian@example.com",
+        role_name="Guardian",
+        permissions=("reports.read",),
+    )
     other_guardian_user = add_user_to_existing_role(
         "other-grading-guardian@example.com", "Guardian"
     )
@@ -77,6 +81,8 @@ def seed_grading_context(client: TestClient, seed_account) -> dict[str, object]:
         "student_id": student_id,
         "other_student_id": other_student_id,
         "guardian_id": guardian_id,
+        "guardian_headers": login_headers(client, guardian_user),
+        "other_guardian_headers": login_headers(client, other_guardian_user),
     }
 
 

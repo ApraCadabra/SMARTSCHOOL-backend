@@ -1,3 +1,4 @@
+from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
@@ -31,3 +32,17 @@ class StudentImportJobRequest(BaseModel):
     file: bytes
     academic_year_id: PositiveId
     dry_run: bool = True
+
+
+class ImportJobRecord(BaseModel):
+    """Internal persisted import-job representation."""
+
+    job_id: str
+    academic_year_id: PositiveId
+    status: JobState
+    submitted_by_id: PositiveId
+    rows: list[dict[str, Any]]
+    summary: dict[str, Any] | None = None
+    errors: list[str] = Field(default_factory=list)
+    created_at: datetime
+    completed_at: datetime | None = None

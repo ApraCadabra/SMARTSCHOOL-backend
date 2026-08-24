@@ -1,5 +1,7 @@
 """Persistence queries for teacher, guardian, and student records."""
 
+from datetime import date
+
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -235,3 +237,15 @@ class PeopleRepository:
         self.session.add(student)
         await self.session.flush()
         return student
+
+    async def find_active_student_duplicate(
+        self, *, guardian_id: int, name: str, date_of_birth: date
+    ) -> Student | None:
+        return await self.session.scalar(
+            select(Student).where(
+                Student.guardian_id == guardian_id,
+                func.lower(Student.name) == name.casefold(),
+                Student.date_of_birth == date_of_birth,
+                Student.deleted_at.is_(None),
+            )
+        )
