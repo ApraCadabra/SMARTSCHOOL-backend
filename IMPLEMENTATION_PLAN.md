@@ -12,7 +12,9 @@ excluded from every milestone.
 
 - Milestone 1 completed and verified.
 - Milestone 2 completed and verified.
-- Milestone 3 has not started and requires explicit approval.
+- Milestone 3 completed and verified.
+- Milestone 4 completed and verified.
+- Milestone 5 requires explicit approval.
 
 ## Milestone 1 — Foundation
 

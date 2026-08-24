@@ -8,8 +8,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings, get_settings
 from app.core.rate_limit import login_rate_limiter
 from app.db.session import get_db
+from app.services.academic import AcademicService
 from app.services.auth import AuthService
+from app.services.people import PeopleService
 from app.services.rbac import RBACService
+from app.services.teaching import TeachingService
 from app.services.users import UserService
 
 DatabaseSession = Annotated[AsyncSession, Depends(get_db)]
@@ -23,9 +26,24 @@ def get_auth_service(
     return AuthService(session, settings, login_rate_limiter)
 
 
-def get_user_service(session: DatabaseSession) -> UserService:
-    return UserService(session)
+def get_user_service(session: DatabaseSession, settings: ApplicationSettings) -> UserService:
+    return UserService(session, settings)
 
 
 def get_rbac_service(session: DatabaseSession) -> RBACService:
     return RBACService(session)
+
+
+def get_people_service(session: DatabaseSession, settings: ApplicationSettings) -> PeopleService:
+    return PeopleService(session, settings)
+
+
+def get_academic_service(session: DatabaseSession) -> AcademicService:
+    return AcademicService(session)
+
+
+def get_teaching_service(
+    session: DatabaseSession,
+    settings: ApplicationSettings,
+) -> TeachingService:
+    return TeachingService(session, settings)

@@ -1,14 +1,9 @@
 from datetime import date
-from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
+from app.core.constants import Gender
 from app.schemas.common import AtLeastOneFieldModel, PositiveId, SoftDeleteFields
-
-
-class Gender(StrEnum):
-    MALE = "MALE"
-    FEMALE = "FEMALE"
 
 
 class Student(SoftDeleteFields):
@@ -36,6 +31,13 @@ class StudentUpdateRequest(AtLeastOneFieldModel):
     address: str | None = None
     gender: Gender | None = None
     date_of_birth: date | None = None
+
+    @model_validator(mode="after")
+    def reject_null_for_non_nullable_fields(self) -> "StudentUpdateRequest":
+        for field_name in ("guardian_id", "name", "gender", "date_of_birth"):
+            if field_name in self.model_fields_set and getattr(self, field_name) is None:
+                raise ValueError(f"{field_name} may not be null")
+        return self
 
 
 class StudentVerifyRequest(BaseModel):

@@ -1,5 +1,23 @@
 """Application-wide immutable domain constants."""
 
+from enum import StrEnum
+
+
+class Gender(StrEnum):
+    MALE = "MALE"
+    FEMALE = "FEMALE"
+
+
+class Weekday(StrEnum):
+    SUNDAY = "SUNDAY"
+    MONDAY = "MONDAY"
+    TUESDAY = "TUESDAY"
+    WEDNESDAY = "WEDNESDAY"
+    THURSDAY = "THURSDAY"
+    FRIDAY = "FRIDAY"
+    SATURDAY = "SATURDAY"
+
+
 PERMISSION_CATALOG = (
     "users.read",
     "users.manage",

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 database_fd, database_path = tempfile.mkstemp(prefix="smartschool-tests-", suffix=".db")
@@ -67,19 +68,32 @@ def seed_account(client: TestClient) -> Callable[..., SeededAccount]:
     ) -> SeededAccount:
         async def create() -> SeededAccount:
             async with async_session_maker() as session:
-                role = Role(name=role_name)
-                session.add(role)
-                await session.flush()
-                permission_rows = [Permission(name=name) for name in permissions]
-                session.add_all(permission_rows)
-                await session.flush()
-                session.add_all(
-                    PermissionMatrix(
-                        role_id=role.role_id,
-                        permission_id=permission.permission_id,
+                role = await session.scalar(select(Role).where(Role.name == role_name))
+                if role is None:
+                    role = Role(name=role_name)
+                    session.add(role)
+                    await session.flush()
+                for permission_name in permissions:
+                    permission = await session.scalar(
+                        select(Permission).where(Permission.name == permission_name)
                     )
-                    for permission in permission_rows
-                )
+                    if permission is None:
+                        permission = Permission(name=permission_name)
+                        session.add(permission)
+                        await session.flush()
+                    matrix_row = await session.scalar(
+                        select(PermissionMatrix).where(
+                            PermissionMatrix.role_id == role.role_id,
+                            PermissionMatrix.permission_id == permission.permission_id,
+                        )
+                    )
+                    if matrix_row is None:
+                        session.add(
+                            PermissionMatrix(
+                                role_id=role.role_id,
+                                permission_id=permission.permission_id,
+                            )
+                        )
                 user = User(
                     role_id=role.role_id,
                     email=email.casefold(),

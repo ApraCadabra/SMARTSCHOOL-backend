@@ -5,11 +5,13 @@ from datetime import UTC, datetime
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import Settings
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
 from app.core.security import hash_password
 from app.models.user import User
 from app.repositories.audit_logs import AuditLogRepository
 from app.repositories.auth_sessions import AuthSessionRepository
+from app.repositories.people import PeopleRepository
 from app.repositories.rbac import RoleRepository
 from app.repositories.users import UserRepository
 from app.schemas.page import PagedUsers
@@ -19,10 +21,12 @@ from app.services.pagination import pagination_meta
 
 
 class UserService:
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, settings: Settings) -> None:
         self.session = session
+        self.settings = settings
         self.users = UserRepository(session)
         self.roles = RoleRepository(session)
+        self.people = PeopleRepository(session)
         self.auth_sessions = AuthSessionRepository(session)
         self.audit_logs = AuditLogRepository(session)
 
@@ -101,6 +105,7 @@ class UserService:
             role = await self.roles.get(data.role_id) if data.role_id is not None else None
             if role is None:
                 raise NotFoundError("Role not found", code="ROLE_NOT_FOUND")
+            await self._ensure_profile_role_consistency(user.user_id, role.name)
             changed["role_id"] = {"old": user.role_id, "new": data.role_id}
             user.role_id = data.role_id
             user.role = role
@@ -177,3 +182,18 @@ class UserService:
     def _require_admin_for_deleted(principal: Principal, include_deleted: bool) -> None:
         if include_deleted and principal.user.role.name != "Admin":
             raise ForbiddenError("Only administrators may include deleted users")
+
+    async def _ensure_profile_role_consistency(self, user_id: int, role_name: str) -> None:
+        teacher = await self.people.get_teacher_by_user(user_id, include_deleted=True)
+        guardian = await self.people.get_guardian_by_user(user_id, include_deleted=True)
+        normalized_role = role_name.casefold()
+        if teacher is not None and normalized_role != self.settings.teacher_role_name.casefold():
+            raise ConflictError(
+                "A user with a Teacher profile must keep the Teacher role",
+                code="PROFILE_ROLE_CONFLICT",
+            )
+        if guardian is not None and normalized_role != self.settings.guardian_role_name.casefold():
+            raise ConflictError(
+                "A user with a Guardian profile must keep the Guardian role",
+                code="PROFILE_ROLE_CONFLICT",
+            )
