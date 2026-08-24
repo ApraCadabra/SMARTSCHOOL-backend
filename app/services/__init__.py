@@ -1,1 +1,1 @@
-"""Application service modules."""
+"""Business rules and application workflows."""

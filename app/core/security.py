@@ -1,5 +1,7 @@
 """Password hashing and JSON Web Token helpers."""
 
+import hashlib
+import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -44,6 +46,16 @@ def create_access_token(
     )
 
 
+def generate_refresh_token() -> str:
+    """Generate a high-entropy opaque refresh credential."""
+    return secrets.token_urlsafe(48)
+
+
+def hash_refresh_token(token: str) -> str:
+    """Return the non-reversible value persisted for a refresh credential."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
 def decode_access_token(token: str) -> dict[str, Any]:
     """Validate and decode an access token."""
     settings = get_settings()
@@ -51,4 +63,5 @@ def decode_access_token(token: str) -> dict[str, Any]:
         token,
         settings.secret_key.get_secret_value(),
         algorithms=[settings.jwt_algorithm],
+        options={"require": ["sub", "iat", "exp"]},
     )

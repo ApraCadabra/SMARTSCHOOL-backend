@@ -14,7 +14,7 @@ settings = get_settings()
 
 engine = create_async_engine(
     settings.database_url,
-    echo=settings.debug,
+    echo=settings.sql_echo,
     pool_pre_ping=True,
 )
 async_session_maker = async_sessionmaker(
@@ -26,10 +26,13 @@ async_session_maker = async_sessionmaker(
 
 
 async def get_db() -> AsyncIterator[AsyncSession]:
-    """Yield one database session per request."""
+    """Yield a transactional database session for one request."""
     async with async_session_maker() as session:
         try:
             yield session
+            await session.commit()
         except Exception:
             await session.rollback()
             raise
+        finally:
+            await session.close()
