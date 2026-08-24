@@ -158,20 +158,24 @@ class AcademicRepository:
         await self.session.flush()
         return class_
 
-    async def list_class_students(self, class_id: int) -> list[Student]:
-        return list(
-            (
-                await self.session.scalars(
-                    select(Student)
-                    .join(Student.enrollments)
-                    .where(
-                        Enrollment.class_id == class_id,
-                        Student.deleted_at.is_(None),
-                    )
-                    .order_by(Student.student_id)
-                )
-            ).all()
+    async def list_class_students(
+        self,
+        class_id: int,
+        *,
+        for_update: bool = False,
+    ) -> list[Student]:
+        statement = (
+            select(Student)
+            .join(Student.enrollments)
+            .where(
+                Enrollment.class_id == class_id,
+                Student.deleted_at.is_(None),
+            )
+            .order_by(Student.student_id)
         )
+        if for_update:
+            statement = statement.with_for_update()
+        return list((await self.session.scalars(statement)).all())
 
     async def get_enrollment(
         self,

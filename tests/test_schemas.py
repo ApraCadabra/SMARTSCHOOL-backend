@@ -14,6 +14,7 @@ from app.schemas.absence import (
 from app.schemas.academic_year import AcademicYearUpdateRequest
 from app.schemas.classes import ClassUpdateRequest
 from app.schemas.classSubject import ClassSubjectUpdateRequest
+from app.schemas.homework import HomeworkUpdateRequest
 from app.schemas.session import SessionUpdateRequest
 from app.schemas.student import Gender, StudentCreateRequest, StudentUpdateRequest
 from app.schemas.studentGrade import StudentGradeCreateRequest
@@ -76,6 +77,11 @@ def test_teaching_patch_schemas_reject_null_non_nullable_fields(
         schema.model_validate(payload)
 
 
+def test_homework_patch_rejects_null_non_nullable_fields() -> None:
+    with pytest.raises(ValidationError, match="details may not be null"):
+        HomeworkUpdateRequest(details=None)
+
+
 def test_late_requires_arrival_time() -> None:
     with pytest.raises(ValidationError, match="arrival_time"):
         AttendanceExceptionCreateRequest(
@@ -92,6 +98,13 @@ def test_excused_absence_requires_reason() -> None:
             date=date(2026, 8, 24),
             status=AttendanceStatus.EXCUSED_ABSENCE,
         )
+
+
+def test_attendance_patch_rejects_null_status() -> None:
+    with pytest.raises(ValidationError, match="status may not be null"):
+        from app.schemas.absence import AttendanceExceptionUpdateRequest
+
+        AttendanceExceptionUpdateRequest(status=None)
 
 
 def test_daily_attendance_rejects_duplicate_students() -> None:

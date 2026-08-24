@@ -1,7 +1,9 @@
 """Database models imported so SQLAlchemy and Alembic discover all tables."""
 
 from app.models.academic import AcademicYear, Class, Enrollment
+from app.models.attendance import AttendanceException
 from app.models.audit_log import AuditLog
+from app.models.homework import Homework, StudentHomework
 from app.models.people import Guardian, Student, Teacher
 from app.models.rbac import Permission, PermissionMatrix, Role
 from app.models.teaching import ClassSubject, Day, Session, Subject, TeacherAvailability
@@ -9,6 +11,7 @@ from app.models.user import AuthSession, User
 
 __all__ = [
     "AcademicYear",
+    "AttendanceException",
     "AuditLog",
     "AuthSession",
     "Class",
@@ -16,11 +19,13 @@ __all__ = [
     "Day",
     "Enrollment",
     "Guardian",
+    "Homework",
     "Permission",
     "PermissionMatrix",
     "Role",
     "Session",
     "Student",
+    "StudentHomework",
     "Subject",
     "Teacher",
     "TeacherAvailability",

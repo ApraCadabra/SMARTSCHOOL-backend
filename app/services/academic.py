@@ -8,7 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
 from app.models.academic import AcademicYear, Class, Enrollment
 from app.repositories.academic import AcademicRepository
+from app.repositories.attendance import AttendanceRepository
 from app.repositories.audit_logs import AuditLogRepository
+from app.repositories.homework import HomeworkRepository
 from app.repositories.people import PeopleRepository
 from app.repositories.teaching import TeachingRepository
 from app.schemas.academic_year import AcademicYearCreateRequest, AcademicYearUpdateRequest
@@ -25,6 +27,8 @@ class AcademicService:
         self.academic = AcademicRepository(session)
         self.people = PeopleRepository(session)
         self.teaching = TeachingRepository(session)
+        self.attendance = AttendanceRepository(session)
+        self.homework = HomeworkRepository(session)
         self.audit_logs = AuditLogRepository(session)
 
     async def list_academic_years(self, *, page: int, page_size: int) -> PagedAcademicYears:
@@ -357,6 +361,14 @@ class AcademicService:
             )
         if new_class.class_id == enrollment.class_id:
             return enrollment
+        if await self.homework.student_has_homework_for_class(
+            student.student_id,
+            current_class.class_id,
+        ):
+            raise ConflictError(
+                "Student has homework tracking in the current class",
+                code="ENROLLMENT_HOMEWORK_IN_USE",
+            )
         enrollment.class_id = new_class.class_id
         try:
             await self.session.flush()
@@ -377,6 +389,28 @@ class AcademicService:
         enrollment = await self.academic.get_enrollment(enrollment_id, for_update=True)
         if enrollment is None:
             raise NotFoundError("Enrollment not found", code="ENROLLMENT_NOT_FOUND")
+        academic_year = await self.academic.get_academic_year(enrollment.class_.academic_year_id)
+        has_attendance = (
+            academic_year is not None
+            and await self.attendance.has_exception_for_student_academic_year(
+                enrollment.student_id,
+                academic_year.start_date,
+                academic_year.end_date,
+            )
+        )
+        if has_attendance:
+            raise ConflictError(
+                "Enrollment is referenced by attendance records",
+                code="ENROLLMENT_ATTENDANCE_IN_USE",
+            )
+        if await self.homework.student_has_homework_for_class(
+            enrollment.student_id,
+            enrollment.class_.class_id,
+        ):
+            raise ConflictError(
+                "Enrollment is referenced by homework tracking",
+                code="ENROLLMENT_HOMEWORK_IN_USE",
+            )
         await self.academic.delete_enrollment(enrollment)
         await self._audit("ENROLLMENT_DELETED", actor, "enrollments", enrollment_id)
 

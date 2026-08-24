@@ -20,6 +20,8 @@ from app.db.base import Base
 
 if TYPE_CHECKING:
     from app.models.academic import Enrollment
+    from app.models.attendance import AttendanceException
+    from app.models.homework import StudentHomework
     from app.models.teaching import ClassSubject, TeacherAvailability
     from app.models.user import User
 
@@ -96,3 +98,7 @@ class Student(Base):
 
     guardian: Mapped[Guardian] = relationship(back_populates="students", lazy="selectin")
     enrollments: Mapped[list["Enrollment"]] = relationship(back_populates="student")
+    attendance_exceptions: Mapped[list["AttendanceException"]] = relationship(
+        back_populates="student"
+    )
+    homework_assignments: Mapped[list["StudentHomework"]] = relationship(back_populates="student")

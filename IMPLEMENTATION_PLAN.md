@@ -14,7 +14,9 @@ excluded from every milestone.
 - Milestone 2 completed and verified.
 - Milestone 3 completed and verified.
 - Milestone 4 completed and verified.
-- Milestone 5 requires explicit approval.
+- Milestone 5 completed and verified.
+- Milestone 6 completed and verified.
+- Milestone 7 requires explicit approval.
 
 ## Milestone 1 — Foundation
 

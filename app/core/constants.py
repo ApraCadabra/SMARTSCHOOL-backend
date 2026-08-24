@@ -18,6 +18,12 @@ class Weekday(StrEnum):
     SATURDAY = "SATURDAY"
 
 
+class AttendanceStatus(StrEnum):
+    ABSENT = "ABSENT"
+    EXCUSED_ABSENCE = "EXCUSED_ABSENCE"
+    LATE = "LATE"
+
+
 PERMISSION_CATALOG = (
     "users.read",
     "users.manage",
