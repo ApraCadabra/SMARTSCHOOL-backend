@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import shutil
 import tempfile
 from collections.abc import AsyncIterator, Callable, Iterator
 from dataclasses import dataclass
@@ -14,9 +15,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 database_fd, database_path = tempfile.mkstemp(prefix="smartschool-tests-", suffix=".db")
 os.close(database_fd)
+attachment_storage_path = tempfile.mkdtemp(prefix="smartschool-attachments-tests-")
 os.environ["SMARTSCHOOL_ENVIRONMENT"] = "test"
 os.environ["SMARTSCHOOL_DATABASE_URL"] = f"sqlite+aiosqlite:///{database_path}"
 os.environ["SMARTSCHOOL_SQL_ECHO"] = "false"
+os.environ["SMARTSCHOOL_ATTACHMENT_STORAGE_DIR"] = attachment_storage_path
 
 import app.models  # noqa: E402, F401
 from app.core.rate_limit import login_rate_limiter  # noqa: E402
@@ -147,3 +150,4 @@ async def db_session() -> AsyncIterator[AsyncSession]:
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     asyncio.run(engine.dispose())
     Path(database_path).unlink(missing_ok=True)
+    shutil.rmtree(attachment_storage_path, ignore_errors=True)

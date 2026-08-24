@@ -27,6 +27,11 @@ replace the example database password. Always replace `SMARTSCHOOL_SECRET_KEY`
 outside local development. All application environment variables use the
 `SMARTSCHOOL_` prefix. Tests override the database URL with isolated SQLite.
 
+Attachments are stored in the private directory configured by
+`SMARTSCHOOL_ATTACHMENT_STORAGE_DIR`; do not configure a public static-files root.
+The process must be able to write that directory. The default maximum upload size is
+10 MiB (`SMARTSCHOOL_ATTACHMENT_MAX_SIZE_BYTES`).
+
 ## Run
 
 ```bash
@@ -78,3 +83,14 @@ out, or soft-deleting a User revokes the relevant server-side sessions.
 
 Login throttling is process-local for the current LAN/single-process deployment. A
 shared rate-limit backend is required before running multiple API worker processes.
+
+## Legacy imports and report cards
+
+Student imports accept UTF-8 CSV files with the required headers
+`guardian_id,name,gender,date_of_birth` and optional `address,class_id`. A dry run
+creates a validated job; commit it through the import job endpoint after resolving
+any duplicate-review findings. Imported students are intentionally unverified.
+
+Report cards are protected Arabic/RTL PDFs. Set `SMARTSCHOOL_REPORT_FONT_PATH` to an
+installed Arabic-capable TrueType font in each deployment; the supplied default is a
+common Linux Noto Sans location.

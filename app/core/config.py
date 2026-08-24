@@ -1,6 +1,7 @@
 """Application settings loaded from environment variables."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator, model_validator
@@ -27,6 +28,9 @@ class Settings(BaseSettings):
     login_rate_limit_window_seconds: int = Field(default=300, gt=0)
     teacher_role_name: str = Field(default="Teacher", min_length=1, max_length=50)
     guardian_role_name: str = Field(default="Guardian", min_length=1, max_length=50)
+    attachment_storage_dir: Path = Path("/tmp/smartschool-attachments")
+    attachment_max_size_bytes: int = Field(default=10 * 1024 * 1024, gt=0)
+    report_font_path: Path = Path("/usr/share/fonts/google-noto-vf/NotoSans[wght].ttf")
     sql_echo: bool = False
     log_level: Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"] = "INFO"
 
@@ -54,6 +58,16 @@ class Settings(BaseSettings):
         if not value.startswith(supported_prefixes):
             raise ValueError("database_url must use postgresql+asyncpg or sqlite+aiosqlite")
         return value
+
+    @field_validator("attachment_storage_dir")
+    @classmethod
+    def normalize_attachment_storage_dir(cls, value: Path) -> Path:
+        return value.expanduser().resolve()
+
+    @field_validator("report_font_path")
+    @classmethod
+    def normalize_report_font_path(cls, value: Path) -> Path:
+        return value.expanduser().resolve()
 
     @model_validator(mode="after")
     def validate_production_secret(self) -> "Settings":

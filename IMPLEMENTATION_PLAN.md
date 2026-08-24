@@ -18,7 +18,8 @@ excluded from every milestone.
 - Milestone 6 completed and verified.
 - Milestone 7 completed and verified.
 - Milestone 8 completed and verified.
-- Milestone 9 requires explicit approval.
+- Milestone 9 completed and verified.
+- Milestone 10 completed and verified.
 
 ## Milestone 1 — Foundation
 
@@ -133,6 +134,7 @@ can load application metadata, and configured tests/lint pass.
   server-owned metadata and safe filenames.
 - Test unsupported/soft-deleted targets, MIME spoofing, size limits, path safety,
   unauthorized access, protected download, deletion consistency, and audit behavior.
+  **Completed 2026-08-25.**
 
 ## Milestone 10 — Import, reporting, and admin functionality
 
@@ -143,4 +145,4 @@ can load application metadata, and configured tests/lint pass.
 - Implement dashboard summary queries and read-only AuditLog list/detail endpoints.
 - Test dry-run/commit races and rollback, duplicate review behavior, verification
   state, report completeness and authorization, Arabic rendering, dashboard counts,
-  and append-only audit API behavior.
+  and append-only audit API behavior. **Completed 2026-08-25.**
