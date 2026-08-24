@@ -1,12 +1,28 @@
-from pydantic import BaseModel, Field
+from enum import StrEnum
+
+from pydantic import BaseModel
+
+from app.schemas.common import ORMModel, PositiveId
 
 
-class Day(BaseModel):
-    day_id: int = Field(gt=0)
-    day: str = Field(max_length=50)
+class Weekday(StrEnum):
+    SUNDAY = "SUNDAY"
+    MONDAY = "MONDAY"
+    TUESDAY = "TUESDAY"
+    WEDNESDAY = "WEDNESDAY"
+    THURSDAY = "THURSDAY"
+    FRIDAY = "FRIDAY"
+    SATURDAY = "SATURDAY"
+
+
+class Day(ORMModel):
+    day_id: PositiveId
+    day: Weekday
+
 
 class DayCreateRequest(BaseModel):
-    day: str = Field(max_length=50)
+    day: Weekday
+
 
 class DayUpdateRequest(BaseModel):
-    day: str | None = Field(default=None, max_length=50)
+    day: Weekday

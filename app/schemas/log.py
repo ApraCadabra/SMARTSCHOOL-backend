@@ -1,10 +1,16 @@
 from datetime import datetime
-from pydantic import BaseModel, Field
+from typing import Any
+
+from pydantic import Field
+
+from app.schemas.common import ORMModel, PositiveId
 
 
-class LogEntry(BaseModel):
-    log_id: int = Field(gt=0)
-    level: str = Field(max_length=50)
-    message: str = Field(max_length=255)
-    source: str = Field(max_length=100)
+class AuditLog(ORMModel):
+    audit_log_id: PositiveId
+    user_id: PositiveId | None = None
+    action: str = Field(max_length=100)
+    table_name: str | None = Field(default=None, max_length=100)
+    foreign_key_id: PositiveId | None = None
+    details: dict[str, Any] | None = None
     created_at: datetime

@@ -6,7 +6,13 @@ from pydantic import BaseModel
 
 
 class HealthResponse(BaseModel):
-    status: str = Literal["ok", "degraded", "unhealthy"]
-    db: str = Literal["ok", "degraded", "unhealthy"]
-    cache: str = Literal["ok", "degraded", "unhealthy"]
-    version: str
+    """Liveness response; it deliberately does not query dependencies."""
+
+    status: Literal["ok"]
+
+
+class ReadinessResponse(BaseModel):
+    """Readiness response returned after the database check succeeds."""
+
+    status: Literal["ready"]
+    database: Literal["ok"]

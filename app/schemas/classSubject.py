@@ -1,17 +1,22 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
+
+from app.schemas.common import AtLeastOneFieldModel, ORMModel, PositiveId
 
 
-class ClassSubject(BaseModel):
-    class_subject_id: int = Field(gt=0)
-    class_id: int = Field(gt=0)
-    subject_id: int = Field(gt=0)
-    teacher_id: int = Field(gt=0)
+class ClassSubject(ORMModel):
+    class_subject_id: PositiveId
+    class_id: PositiveId
+    subject_id: PositiveId
+    teacher_id: PositiveId
+
 
 class ClassSubjectCreateRequest(BaseModel):
-    class_id: int = Field(gt=0)
-    subject_id: int = Field(gt=0)
-    teacher_id: int = Field(gt=0)
-class ClassSubjectUpdateRequest(BaseModel):
-    class_id: int | None = Field(default=None, gt=0)
-    subject_id: int | None = Field(default=None, gt=0)
-    teacher_id: int | None = Field(default=None, gt=0)
+    class_id: PositiveId
+    subject_id: PositiveId
+    teacher_id: PositiveId
+
+
+class ClassSubjectUpdateRequest(AtLeastOneFieldModel):
+    class_id: PositiveId | None = None
+    subject_id: PositiveId | None = None
+    teacher_id: PositiveId | None = None

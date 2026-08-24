@@ -1,14 +1,18 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, model_validator
 
-class TeacherAvailability(BaseModel):
-    teacher_availability_id: int = Field(gt=0)
-    teacher_id: int = Field(gt=0)
-    session_id: int = Field(gt=0)
+from app.schemas.common import ORMModel, PositiveId
 
-class TeacherAvailabilityCreateRequest(BaseModel):
-    teacher_id: int = Field(gt=0)
-    session_id: int = Field(gt=0)
 
-class TeacherAvailabilityUpdateRequest(BaseModel):
-    teacher_id: int | None = Field(default=None, gt=0)
-    session_id: int | None = Field(default=None, gt=0)
+class TeacherAvailability(ORMModel):
+    teacher_id: PositiveId
+    session_id: PositiveId
+
+
+class TeacherAvailabilityReplaceRequest(BaseModel):
+    session_ids: list[PositiveId]
+
+    @model_validator(mode="after")
+    def reject_duplicates(self) -> "TeacherAvailabilityReplaceRequest":
+        if len(self.session_ids) != len(set(self.session_ids)):
+            raise ValueError("session_ids must be unique")
+        return self

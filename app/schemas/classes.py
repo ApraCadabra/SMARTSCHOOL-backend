@@ -1,18 +1,25 @@
 from pydantic import BaseModel, Field
 
+from app.schemas.common import AtLeastOneFieldModel, PositiveId, SoftDeleteFields
 
-class Class(BaseModel):
-    class_id: int = Field(gt=0)
-    year: int = Field(min_number=1, max_number=6)
-    name: str = Field(max_length=150)
-    supervisor_id: int = Field(gt=0, description="ID of the teacher who is the supervisor of the class")
+
+class Class(SoftDeleteFields):
+    class_id: PositiveId
+    academic_year_id: PositiveId
+    name: str = Field(max_length=50)
+    grade_level: int = Field(ge=1)
+    supervisor_id: PositiveId
+
 
 class ClassCreateRequest(BaseModel):
-    year: int = Field(min_number=1, max_number=6)
-    name: str = Field(max_length=150)
-    supervisor_id: int = Field(gt=0, description="ID of the teacher who is the supervisor of the class")
+    academic_year_id: PositiveId
+    name: str = Field(max_length=50)
+    grade_level: int = Field(ge=1)
+    supervisor_id: PositiveId
 
-class ClassUpdateRequest(BaseModel):
-    year: int | None = Field(default=None, min_number=1, max_number=6)
-    name: str | None = Field(default=None, max_length=150)
-    supervisor_id: int | None = Field(default=None, gt=0, description="ID of the teacher who is the supervisor of the class")
+
+class ClassUpdateRequest(AtLeastOneFieldModel):
+    academic_year_id: PositiveId | None = None
+    name: str | None = Field(default=None, max_length=50)
+    grade_level: int | None = Field(default=None, ge=1)
+    supervisor_id: PositiveId | None = None

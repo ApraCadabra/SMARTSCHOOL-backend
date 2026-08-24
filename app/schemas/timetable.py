@@ -1,14 +1,30 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
-class Timetable(BaseModel):
-    timetable_id: int = Field(gt=0)
-    class_subject_id: int = Field(gt=0)
-    session_id: int = Field(gt=0)
+from app.schemas.common import AtLeastOneFieldModel, ORMModel, PositiveId
+
+
+class Timetable(ORMModel):
+    timetable_id: PositiveId
+    session_id: PositiveId
+    class_subject_id: PositiveId
+
 
 class TimetableCreateRequest(BaseModel):
-    class_subject_id: int = Field(gt=0)
-    session_id: int = Field(gt=0) 
+    session_id: PositiveId
+    class_subject_id: PositiveId
 
-class TimetableUpdateRequest(BaseModel):
-    class_subject_id: int | None = Field(default=None, gt=0)
-    session_id: int | None = Field(default=None, gt=0)
+
+class TimetableUpdateRequest(AtLeastOneFieldModel):
+    session_id: PositiveId | None = None
+    class_subject_id: PositiveId | None = None
+
+
+class TimetableGenerateRequest(BaseModel):
+    academic_year_id: PositiveId | None = None
+    commit: bool = False
+
+
+class TimetableGenerationResult(BaseModel):
+    valid: bool
+    entries: list[Timetable]
+    conflicts: list[str]

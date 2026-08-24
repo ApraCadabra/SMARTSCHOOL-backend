@@ -1,12 +1,16 @@
 from pydantic import BaseModel, Field
 
+from app.schemas.common import ORMModel, PositiveId
 
-class Role(BaseModel):
-    role_id: int = Field(gt=0)
+
+class Role(ORMModel):
+    role_id: PositiveId
     name: str = Field(max_length=50)
+
 
 class RoleCreateRequest(BaseModel):
     name: str = Field(max_length=50)
 
+
 class RoleUpdateRequest(BaseModel):
-    name: str | None = Field(default=None, max_length=50)
+    name: str = Field(max_length=50)

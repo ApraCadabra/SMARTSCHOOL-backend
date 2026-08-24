@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_SECRET_KEY = "dev-only-change-me-0123456789abcdef0123456789abcdef"
@@ -15,11 +15,18 @@ class Settings(BaseSettings):
     app_name: str = "SMARTSCHOOL API"
     environment: Literal["development", "test", "staging", "production"] = "development"
     debug: bool = False
+    app_version: str = "3.2.0"
     api_v1_prefix: str = "/api/v1"
-    database_url: str = "sqlite+aiosqlite:///./smartschool.db"
-    secret_key: SecretStr = SecretStr(DEFAULT_SECRET_KEY)
-    jwt_algorithm: str = "HS256"
-    access_token_expire_minutes: int = 30
+    database_url: str = "postgresql+asyncpg://smartschool:smartschool@localhost:5432/smartschool"
+    secret_key: SecretStr = Field(default=SecretStr(DEFAULT_SECRET_KEY), min_length=32)
+    jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
+    access_token_expire_minutes: int = Field(default=30, gt=0)
+    refresh_token_expire_days: int = Field(default=7, gt=0)
+    session_inactivity_minutes: int = Field(default=30, gt=0)
+    login_rate_limit_attempts: int = Field(default=5, gt=0)
+    login_rate_limit_window_seconds: int = Field(default=300, gt=0)
+    sql_echo: bool = False
+    log_level: Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"] = "INFO"
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -37,14 +44,27 @@ class Settings(BaseSettings):
             raise ValueError("api_v1_prefix must start with '/'")
         return value.rstrip("/") or "/"
 
+    @field_validator("database_url")
+    @classmethod
+    def validate_async_database_url(cls, value: str) -> str:
+        """Require an async SQLAlchemy driver supported by this project."""
+        supported_prefixes = ("postgresql+asyncpg://", "sqlite+aiosqlite://")
+        if not value.startswith(supported_prefixes):
+            raise ValueError("database_url must use postgresql+asyncpg or sqlite+aiosqlite")
+        return value
+
     @model_validator(mode="after")
     def validate_production_secret(self) -> "Settings":
         """Prevent production from starting with the development secret."""
         if (
-            self.environment == "production"
+            self.environment in {"staging", "production"}
             and self.secret_key.get_secret_value() == DEFAULT_SECRET_KEY
         ):
-            raise ValueError("SMARTSCHOOL_SECRET_KEY must be changed in production")
+            raise ValueError("SMARTSCHOOL_SECRET_KEY must be changed outside local environments")
+        if self.environment in {"staging", "production"} and not self.database_url.startswith(
+            "postgresql+asyncpg://"
+        ):
+            raise ValueError("PostgreSQL is required in staging and production")
         return self
 
 

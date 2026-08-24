@@ -1,4 +1,8 @@
+from typing import Generic, TypeVar
+
 from pydantic import BaseModel, Field
+
+ItemT = TypeVar("ItemT")
 
 
 class PaginationMeta(BaseModel):
@@ -7,6 +11,7 @@ class PaginationMeta(BaseModel):
     total_items: int = Field(ge=0, description="Total number of items")
     total_pages: int = Field(ge=0, description="Total number of pages")
 
-class PaginatedEnvelope(BaseModel):
+
+class PaginatedEnvelope(BaseModel, Generic[ItemT]):
     meta: PaginationMeta
-    items: list
+    items: list[ItemT]

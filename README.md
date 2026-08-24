@@ -8,28 +8,28 @@ FastAPI backend for the SMARTSCHOOL school management system.
 
 ## Setup
 
-Create and activate a virtual environment:
+Create and activate a virtual environment (Linux/macOS example):
 
-```powershell
+```bash
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+source .venv/bin/activate
 ```
 
 Install the application and development tools:
 
-```powershell
+```bash
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 ```
 
-The repository includes a local `.env` with development defaults. Copy
-`.env.example` when configuring another environment, and always replace
-`SMARTSCHOOL_SECRET_KEY` before running in production. All application
-environment variables use the `SMARTSCHOOL_` prefix.
+Copy `.env.example` to an untracked `.env`, create the PostgreSQL database, and
+replace the example database password. Always replace `SMARTSCHOOL_SECRET_KEY`
+outside local development. All application environment variables use the
+`SMARTSCHOOL_` prefix. Tests override the database URL with isolated SQLite.
 
 ## Run
 
-```powershell
+```bash
 uvicorn app.main:app --reload
 ```
 
@@ -41,19 +41,40 @@ The API will be available at `http://127.0.0.1:8000`.
 
 ## Test and lint
 
-```powershell
+```bash
 pytest
 ruff check .
 ```
 
-## Optional PostgreSQL support
+## Database migrations
 
-Install the PostgreSQL driver and set an async database URL:
+The application uses PostgreSQL through `asyncpg`. Apply migrations before serving
+an environment:
 
-```powershell
-python -m pip install -e ".[postgres]"
-$env:SMARTSCHOOL_DATABASE_URL = "postgresql+asyncpg://user:password@localhost/smartschool"
+```bash
+alembic upgrade head
 ```
 
-Database tables are intentionally not created at application startup. Add
-migrations (for example, with Alembic) when the first models are introduced.
+Database tables are intentionally not created at application startup. Domain-table
+migrations are added with the milestone that introduces each model.
+
+After applying migrations to a new database, create the first administrator with an
+interactive password prompt:
+
+```bash
+python -m app.bootstrap_admin --email admin@example.com --name "School Admin"
+```
+
+The command is disabled permanently after any User row exists. Subsequent users,
+roles, and permissions must be managed through authenticated API endpoints.
+
+## Authentication sessions
+
+Access tokens are JWTs tied to server-side sessions. Refresh credentials are opaque,
+rotated on every use, and stored only as SHA-256 hashes. The default absolute refresh
+session lifetime is seven days, and both refresh and authenticated API activity are
+subject to the configured 30-minute inactivity limit. Changing a password, logging
+out, or soft-deleting a User revokes the relevant server-side sessions.
+
+Login throttling is process-local for the current LAN/single-process deployment. A
+shared rate-limit backend is required before running multiple API worker processes.

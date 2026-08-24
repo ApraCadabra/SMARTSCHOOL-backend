@@ -1,17 +1,42 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas.api import ApiMeta
 
 class ErrorResponse(BaseModel):
-    code: int = Field(gt=0)
-    message: str = Field(max_length=255)
-    details: str = Field(max_length=500, default=None)
-    meta: ApiMeta
+    model_config = ConfigDict(populate_by_name=True)
+
+    status_code: int = Field(alias="statusCode")
+    message: str
+    error: str | None = None
+    code: str | None = None
+
 
 class ValidationViolation(BaseModel):
-    field: str = Field(max_length=100)
-    message: str = Field(max_length=255)
-    rule: str = Field(max_length=100)
+    field: str
+    message: str
+
 
 class ValidationErrorResponse(ErrorResponse):
     violations: list[ValidationViolation] = Field(default_factory=list)
+
+
+COMMON_ERROR_RESPONSES: dict[int, dict[str, object]] = {
+    400: {"model": ErrorResponse, "description": "Bad request"},
+    401: {
+        "model": ErrorResponse,
+        "description": "Authentication required or invalid",
+    },
+    403: {
+        "model": ErrorResponse,
+        "description": "Authenticated but not authorized",
+    },
+    404: {"model": ErrorResponse, "description": "Resource not found"},
+    409: {
+        "model": ErrorResponse,
+        "description": "Business-rule or uniqueness conflict",
+    },
+    422: {
+        "model": ValidationErrorResponse,
+        "description": "Request validation failed",
+    },
+    500: {"model": ErrorResponse, "description": "Unexpected server error"},
+}

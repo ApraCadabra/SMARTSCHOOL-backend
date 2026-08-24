@@ -1,12 +1,18 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
-class Teacher(BaseModel):
-    teacher_id: int = Field(gt=0)
-    user_id: int = Field(gt=0)
+from app.schemas.common import PositiveId, SoftDeleteFields
+from app.schemas.user import User
+
+
+class Teacher(SoftDeleteFields):
+    teacher_id: PositiveId
+    user_id: PositiveId
+    user: User | None = None
+
 
 class TeacherCreateRequest(BaseModel):
-    user_id: int = Field(gt=0)
+    user_id: PositiveId
+
 
 class TeacherUpdateRequest(BaseModel):
-    user_id: int | None = Field(default=None, gt=0)
-    
+    user_id: PositiveId

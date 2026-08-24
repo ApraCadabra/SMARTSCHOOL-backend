@@ -1,23 +1,29 @@
-from typing_extensions import Literal
-
 from pydantic import BaseModel, Field
 
+from app.schemas.common import AtLeastOneFieldModel, PositiveId, Semester, SoftDeleteFields
 
-class StudentGrade(BaseModel):
-    grade_id: int = Field(gt=0)
-    student_id: int = Field(gt=0)
-    value: float = Field(ge=0.0, le=100.0)
+
+class StudentGrade(SoftDeleteFields):
+    student_grade_id: PositiveId
+    grade_id: PositiveId
+    student_id: PositiveId
+    value: float = Field(ge=0)
+    academic_year_id: PositiveId
+    semester: Semester
+
 
 class StudentGradeCreateRequest(BaseModel):
-    student_id: int = Field(gt=0)
-    grade_id: int = Field(gt=0)
-    value: float = Field(ge=0.0, le=100.0)
+    grade_id: PositiveId
+    student_id: PositiveId
+    value: float = Field(ge=0)
+    academic_year_id: PositiveId
+    semester: Semester
 
-class StudentGradeUpdateRequest(BaseModel):
-    student_id: int | None = Field(default=None, gt=0)
-    grade_id: int | None = Field(default=None, gt=0)
-    value: float | None = Field(default=None, ge=0.0, le=100.0)
 
-class BulkStudentGradeCreateRequest(BaseModel):
-    rows: list[StudentGradeCreateRequest]
-    mode: str = Literal["insert", "update", "upsert"]  # insert: only insert new records, update: only update existing records, upsert: insert new records and update existing records
+class StudentGradeUpdateRequest(AtLeastOneFieldModel):
+    value: float | None = Field(default=None, ge=0)
+    semester: Semester | None = None
+
+
+class BulkStudentGradeRequest(BaseModel):
+    rows: list[StudentGradeCreateRequest] = Field(min_length=1)

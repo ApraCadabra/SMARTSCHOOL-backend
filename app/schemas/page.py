@@ -1,103 +1,113 @@
-from pydantic import BaseModel
-from sqlalchemy.orm import Session
+"""Concrete paginated response envelopes from the OpenAPI contract."""
 
-from app.schemas.absence import Absence
+from app.schemas.absence import AttendanceException
+from app.schemas.academic_year import AcademicYear
+from app.schemas.attachment import Attachment
+from app.schemas.classes import Class
 from app.schemas.classSubject import ClassSubject
 from app.schemas.day import Day
+from app.schemas.enrollment import Enrollment
 from app.schemas.exam import Exam
 from app.schemas.grade import Grade
 from app.schemas.guardian import Guardian
 from app.schemas.homework import Homework
-from app.schemas.log import LogEntry
-from app.schemas.notification import Notification
-from app.schemas.pagination import PaginationMeta
+from app.schemas.log import AuditLog
+from app.schemas.pagination import PaginatedEnvelope
 from app.schemas.permission import Permission
-from app.schemas.permissionMatrix import PermissionMatrixEntry
 from app.schemas.role import Role
+from app.schemas.session import Session
 from app.schemas.student import Student
 from app.schemas.studentGrade import StudentGrade
 from app.schemas.studentHomework import StudentHomework
+from app.schemas.subject import Subject
 from app.schemas.teacher import Teacher
-from app.schemas.classes import Class
 from app.schemas.timetable import Timetable
-from app.schemas.attachment import Attachment
+from app.schemas.user import User
 
-class PagedTeachers(BaseModel):
-    meta: PaginationMeta
-    items: list[Teacher]
 
-class PagedGuardians(BaseModel):
-    meta: PaginationMeta
-    items: list[Guardian]
+class PagedUsers(PaginatedEnvelope[User]):
+    pass
 
-class PagedStudents(BaseModel):
-    meta: PaginationMeta
-    items: list[Student]
 
-class PagedClasses(BaseModel):
-    meta: PaginationMeta
-    items: list[Class]
+class PagedTeachers(PaginatedEnvelope[Teacher]):
+    pass
 
-class PagedClassSubjects(BaseModel):
-    meta: PaginationMeta
-    items: list[ClassSubject]
 
-class PagedTimetable(BaseModel):
-    meta: PaginationMeta
-    items: list[Timetable]
+class PagedGuardians(PaginatedEnvelope[Guardian]):
+    pass
 
-class PagedHomework(BaseModel):
-    meta: PaginationMeta
-    items: list[Homework]
 
-class PagedGrades(BaseModel):
-    meta: PaginationMeta
-    items: list[Grade]
+class PagedAcademicYears(PaginatedEnvelope[AcademicYear]):
+    pass
 
-class PagedAttachments(BaseModel):
-    meta: PaginationMeta
-    items: list[Attachment]
 
-class PagedNotifications(BaseModel):
-    meta: PaginationMeta
-    items: list[Notification]
+class PagedStudents(PaginatedEnvelope[Student]):
+    pass
 
-class PagedLogs(BaseModel):
-    meta: PaginationMeta
-    items: list[LogEntry]
 
-class PagedRoles(BaseModel):
-    meta: PaginationMeta
-    items: list[Role]
+class PagedEnrollments(PaginatedEnvelope[Enrollment]):
+    pass
 
-class PagedPermissions(BaseModel):
-    meta: PaginationMeta
-    items: list[Permission]
 
-class PagedPermissionMatrix(BaseModel):
-    meta: PaginationMeta
-    items: list[PermissionMatrixEntry]
+class PagedSubjects(PaginatedEnvelope[Subject]):
+    pass
 
-class PagedDays(BaseModel):
-    meta: PaginationMeta
-    items: list[Day]
 
-class PagedSessions(BaseModel):
-    meta: PaginationMeta
-    items: list[Session]
+class PagedClassSubjects(PaginatedEnvelope[ClassSubject]):
+    pass
 
-class PagedStudentHomework(BaseModel):
-    meta: PaginationMeta
-    items: list[StudentHomework]
 
-class PagedStudentGrades(BaseModel):
-    meta: PaginationMeta
-    items: list[StudentGrade]
+class PagedDays(PaginatedEnvelope[Day]):
+    pass
 
-class PagedExams(BaseModel):
-    meta: PaginationMeta
-    items: list[Exam]
 
-class PagedAbsences(BaseModel):
-    meta: PaginationMeta
-    items: list[Absence]
+class PagedSessions(PaginatedEnvelope[Session]):
+    pass
+
+
+class PagedTimetables(PaginatedEnvelope[Timetable]):
+    pass
+
+
+class PagedAttendanceExceptions(PaginatedEnvelope[AttendanceException]):
+    pass
+
+
+class PagedHomeworks(PaginatedEnvelope[Homework]):
+    pass
+
+
+class PagedStudentHomeworks(PaginatedEnvelope[StudentHomework]):
+    pass
+
+
+class PagedGrades(PaginatedEnvelope[Grade]):
+    pass
+
+
+class PagedStudentGrades(PaginatedEnvelope[StudentGrade]):
+    pass
+
+
+class PagedExams(PaginatedEnvelope[Exam]):
+    pass
+
+
+class PagedAttachments(PaginatedEnvelope[Attachment]):
+    pass
+
+
+class PagedAuditLogs(PaginatedEnvelope[AuditLog]):
+    pass
+
+
+class PagedClasses(PaginatedEnvelope[Class]):
+    pass
+
+
+class PagedRoles(PaginatedEnvelope[Role]):
+    pass
+
+
+class PagedPermissions(PaginatedEnvelope[Permission]):
+    pass

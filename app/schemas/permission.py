@@ -1,15 +1,16 @@
 from pydantic import BaseModel, Field
 
+from app.schemas.common import ORMModel, PositiveId
 
-class Permission(BaseModel):
-    permission_id: int = Field(gt=0)
+
+class Permission(ORMModel):
+    permission_id: PositiveId
     name: str = Field(max_length=100)
-    description: str | None = Field(default=None, max_length=255)
+
 
 class PermissionCreateRequest(BaseModel):
     name: str = Field(max_length=100)
-    description: str | None = Field(default=None, max_length=255)
+
 
 class PermissionUpdateRequest(BaseModel):
-    name: str | None = Field(default=None, max_length=100)
-    description: str | None = Field(default=None, max_length=255)
+    name: str = Field(max_length=100)

@@ -1,21 +1,27 @@
-from pydantic import BaseModel, Field
-from datetime import date
+from datetime import date as Date
 
-class Homework(BaseModel):
-    homework_id: int = Field(gt=0)
-    class_subject_id: int = Field(gt=0)
-    session_id: int = Field(gt=0)
-    details: str = Field(min_length=1, max_length=255)
-    date: date
+from pydantic import BaseModel, Field
+
+from app.schemas.common import AtLeastOneFieldModel, PositiveId, Semester, SoftDeleteFields
+
+
+class Homework(SoftDeleteFields):
+    homework_id: PositiveId
+    class_subject_id: PositiveId
+    details: str
+    semester: Semester
+    date: Date
+
 
 class HomeworkCreateRequest(BaseModel):
-    class_subject_id: int = Field(gt=0)
-    session_id: int = Field(gt=0)
-    details: str = Field(min_length=1, max_length=255)
-    date: date
+    class_subject_id: PositiveId
+    details: str = Field(min_length=1)
+    semester: Semester
+    date: Date
 
-class HomeworkUpdateRequest(BaseModel):
-    class_subject_id: int | None = Field(default=None, gt=0)
-    session_id: int | None = Field(default=None, gt=0)
-    details: str | None = Field(default=None, min_length=1, max_length=255)
-    date: date | None = Field(default=None)
+
+class HomeworkUpdateRequest(AtLeastOneFieldModel):
+    class_subject_id: PositiveId | None = None
+    details: str | None = Field(default=None, min_length=1)
+    semester: Semester | None = None
+    date: Date | None = None

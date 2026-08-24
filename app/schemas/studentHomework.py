@@ -1,17 +1,13 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
+
+from app.schemas.common import ORMModel, PositiveId
 
 
-class StudentHomework(BaseModel):
-    student_id: int = Field(gt=0)
-    homework_id: int = Field(gt=0)
-    is_completed: bool = Field(default=False)
+class StudentHomework(ORMModel):
+    homework_id: PositiveId
+    student_id: PositiveId
+    is_completed: bool
 
-class StudentHomeworkCreateRequest(BaseModel):
-    student_id: int = Field(gt=0)
-    homework_id: int = Field(gt=0)
-    is_completed: bool = Field(default=False)
 
 class StudentHomeworkUpdateRequest(BaseModel):
-    student_id: int | None = Field(default=None, gt=0)
-    homework_id: int | None = Field(default=None, gt=0)
-    is_completed: bool | None = Field(default=None)
+    is_completed: bool

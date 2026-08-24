@@ -1,10 +1,13 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, model_validator
+
+from app.schemas.common import PositiveId
 
 
-class PermissionMatrixEntry(BaseModel):
-    permission_id: int = Field(gt=0)
-    role_id: int = Field(gt=0)
+class RolePermissionsReplaceRequest(BaseModel):
+    permission_ids: list[PositiveId]
 
-class PermissionMatrixEntryCreateRequest(BaseModel):
-    permission_id: int = Field(gt=0)
-    role_id: int = Field(gt=0)
+    @model_validator(mode="after")
+    def reject_duplicates(self) -> "RolePermissionsReplaceRequest":
+        if len(self.permission_ids) != len(set(self.permission_ids)):
+            raise ValueError("permission_ids must be unique")
+        return self
