@@ -12,9 +12,11 @@ from app.models.people import Teacher
 from app.models.teaching import ClassSubject, Day, Session, Subject, TeacherAvailability
 from app.repositories.academic import AcademicRepository
 from app.repositories.audit_logs import AuditLogRepository
+from app.repositories.grading import GradingRepository
 from app.repositories.homework import HomeworkRepository
 from app.repositories.people import PeopleRepository
 from app.repositories.teaching import TeachingRepository
+from app.repositories.timetable import TimetableRepository
 from app.schemas.classSubject import ClassSubjectCreateRequest, ClassSubjectUpdateRequest
 from app.schemas.day import DayCreateRequest, DayUpdateRequest
 from app.schemas.page import PagedClassSubjects, PagedSessions, PagedSubjects
@@ -33,6 +35,8 @@ class TeachingService:
         self.academic = AcademicRepository(session)
         self.people = PeopleRepository(session)
         self.homework = HomeworkRepository(session)
+        self.grading = GradingRepository(session)
+        self.timetable = TimetableRepository(session)
         self.audit_logs = AuditLogRepository(session)
 
     async def list_subjects(
@@ -105,6 +109,13 @@ class TeachingService:
                 "Subject grade level cannot change while assignments exist",
                 code="SUBJECT_GRADE_LEVEL_IN_USE",
             )
+        if "total_grade" in data.model_fields_set:
+            configured_total = await self.grading.grade_value_total(subject_id)
+            if configured_total > data.total_grade:
+                raise ConflictError(
+                    "Subject total grade cannot be below configured grade values",
+                    code="SUBJECT_TOTAL_GRADE_IN_USE",
+                )
         changes: dict[str, object] = {}
         for field_name in ("grade_level", "name", "total_grade", "number_of_sessions"):
             if field_name in data.model_fields_set:
@@ -259,6 +270,26 @@ class TeachingService:
             for_update=True,
         )
         self._validate_assignment_grade_level(class_.grade_level, subject.grade_level)
+        for timetable_entry in await self.timetable.list_timetable_for_class_subject(
+            class_subject.class_subject_id
+        ):
+            if not await self.timetable.teacher_is_available(
+                teacher.teacher_id, timetable_entry.session_id
+            ):
+                raise ConflictError(
+                    "Updated teacher is not available for a current timetable session",
+                    code="TEACHER_UNAVAILABLE",
+                )
+            if await self.timetable.entry_has_conflict(
+                session_id=timetable_entry.session_id,
+                class_id=class_.class_id,
+                teacher_id=teacher.teacher_id,
+                exclude_timetable_id=timetable_entry.timetable_id,
+            ):
+                raise ConflictError(
+                    "Updated assignment conflicts with the current timetable",
+                    code="TIMETABLE_SLOT_CONFLICT",
+                )
         changes: dict[str, object] = {}
         for field_name, value in (
             ("class_id", class_.class_id),
@@ -292,6 +323,11 @@ class TeachingService:
             raise ConflictError(
                 "Class subject is referenced by homework",
                 code="CLASS_SUBJECT_HOMEWORK_IN_USE",
+            )
+        if await self.timetable.class_subject_has_timetable(class_subject_id):
+            raise ConflictError(
+                "Class subject is used by the current timetable",
+                code="CLASS_SUBJECT_TIMETABLE_IN_USE",
             )
         await self.teaching.delete_class_subject(class_subject)
         await self._audit("CLASS_SUBJECT_DELETED", actor, "class_subjects", class_subject_id)
@@ -329,6 +365,8 @@ class TeachingService:
         day = await self.teaching.get_day(day_id, for_update=True)
         if day is None:
             raise NotFoundError("Day not found", code="DAY_NOT_FOUND")
+        if await self.timetable.day_has_timetable(day_id):
+            raise ConflictError("Day is used by the current timetable", code="DAY_TIMETABLE_IN_USE")
         await self.teaching.delete_day(day)
         await self._audit("DAY_DELETED", actor, "days", day_id)
 
@@ -423,6 +461,10 @@ class TeachingService:
         session = await self.teaching.get_session(session_id, for_update=True)
         if session is None:
             raise NotFoundError("Session not found", code="SESSION_NOT_FOUND")
+        if await self.timetable.session_has_timetable(session_id):
+            raise ConflictError(
+                "Session is used by the current timetable", code="SESSION_TIMETABLE_IN_USE"
+            )
         await self.teaching.delete_session(session)
         await self._audit("SESSION_DELETED", actor, "sessions", session_id)
 
@@ -445,6 +487,14 @@ class TeachingService:
         sessions = await self.teaching.get_sessions_by_ids(data.session_ids)
         if len(sessions) != len(data.session_ids):
             raise NotFoundError("One or more sessions were not found", code="SESSION_NOT_FOUND")
+        current_timetable_sessions = await self.timetable.teacher_timetable_session_ids(
+            teacher.teacher_id
+        )
+        if not current_timetable_sessions.issubset(set(data.session_ids)):
+            raise ConflictError(
+                "Teacher availability cannot remove a current timetable session",
+                code="TEACHER_AVAILABILITY_TIMETABLE_CONFLICT",
+            )
         availability = await self.teaching.replace_teacher_availability(
             teacher.teacher_id, sessions
         )

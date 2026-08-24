@@ -16,7 +16,9 @@ excluded from every milestone.
 - Milestone 4 completed and verified.
 - Milestone 5 completed and verified.
 - Milestone 6 completed and verified.
-- Milestone 7 requires explicit approval.
+- Milestone 7 completed and verified.
+- Milestone 8 completed and verified.
+- Milestone 9 requires explicit approval.
 
 ## Milestone 1 — Foundation
 
@@ -97,7 +99,7 @@ can load application metadata, and configured tests/lint pass.
 - Enforce semester, academic-year date, teacher/ClassSubject ownership, enrollment,
   and active-reference rules.
 - Test teacher scope, invalid dates/semesters, unenrolled students, completion
-  updates, deletion, and restoration.
+  updates, deletion, and restoration. **Completed 2026-08-25.**
 
 ## Milestone 7 — Grading and exams
 
@@ -108,7 +110,7 @@ can load application metadata, and configured tests/lint pass.
 - Enforce Grade totals, StudentGrade maximums, enrollment/year/grade-level matching,
   teacher ClassSubject ownership, exam date/year, atomic bulk writes, and audit logs.
 - Test all required grading authorization and state rules, including restore
-  revalidation and concurrent uniqueness protection.
+  revalidation and concurrent uniqueness protection. **Completed 2026-08-25.**
 
 ## Milestone 8 — Timetable
 
@@ -118,7 +120,7 @@ can load application metadata, and configured tests/lint pass.
 - Enforce availability, teacher/session conflicts, class/session conflicts, and
   required Subject session counts. Store no history snapshots.
 - Test manual conflicts, unavailable teachers, generation success/conflict output,
-  rollback, and replacement semantics.
+  rollback, and replacement semantics. **Completed 2026-08-25.**
 
 ## Milestone 9 — Attachments
 
