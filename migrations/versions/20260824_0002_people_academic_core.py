@@ -87,7 +87,7 @@ def upgrade() -> None:
         sa.Column("address", sa.String(), nullable=True),
         sa.Column("gender", GENDER, nullable=False),
         sa.Column("date_of_birth", sa.Date(), nullable=False),
-        sa.Column("is_verified", sa.Boolean(), server_default=sa.text("1"), nullable=False),
+        sa.Column("is_verified", sa.Boolean(), server_default=sa.text("true"), nullable=False),
         sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("deleted_by", BIGINT, nullable=True),
         sa.CheckConstraint("gender IN ('MALE', 'FEMALE')", name="student_gender"),

@@ -12,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     String,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -89,7 +90,9 @@ class Student(Base):
         nullable=False,
     )
     date_of_birth: Mapped[date] = mapped_column(Date, nullable=False)
-    is_verified: Mapped[bool] = mapped_column(nullable=False, default=True, server_default="1")
+    is_verified: Mapped[bool] = mapped_column(
+        nullable=False, default=True, server_default=text("true")
+    )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     deleted_by: Mapped[int | None] = mapped_column(
         BIGINT,
