@@ -24,6 +24,12 @@ class StudentCreateRequest(BaseModel):
     date_of_birth: date
     initial_class_id: PositiveId | None = None
 
+    @model_validator(mode="after")
+    def reject_future_date_of_birth(self) -> "StudentCreateRequest":
+        if self.date_of_birth > date.today():
+            raise ValueError("date_of_birth may not be in the future")
+        return self
+
 
 class StudentUpdateRequest(AtLeastOneFieldModel):
     guardian_id: PositiveId | None = None
@@ -37,6 +43,12 @@ class StudentUpdateRequest(AtLeastOneFieldModel):
         for field_name in ("guardian_id", "name", "gender", "date_of_birth"):
             if field_name in self.model_fields_set and getattr(self, field_name) is None:
                 raise ValueError(f"{field_name} may not be null")
+        return self
+
+    @model_validator(mode="after")
+    def reject_future_date_of_birth(self) -> "StudentUpdateRequest":
+        if self.date_of_birth is not None and self.date_of_birth > date.today():
+            raise ValueError("date_of_birth may not be in the future")
         return self
 
 

@@ -1,6 +1,6 @@
 """Request-local contract validation tests."""
 
-from datetime import date, time
+from datetime import date, time, timedelta
 
 import pytest
 from pydantic import ValidationError
@@ -33,6 +33,21 @@ def test_student_create_uses_enrollment_convenience_field_not_class_id() -> None
 
     assert request.initial_class_id == 2
     assert "class_id" not in StudentCreateRequest.model_fields
+
+
+def test_student_create_rejects_future_date_of_birth() -> None:
+    with pytest.raises(ValidationError, match="date_of_birth may not be in the future"):
+        StudentCreateRequest(
+            guardian_id=1,
+            name="Student",
+            gender=Gender.FEMALE,
+            date_of_birth=date.today() + timedelta(days=1),
+        )
+
+
+def test_student_update_rejects_future_date_of_birth() -> None:
+    with pytest.raises(ValidationError, match="date_of_birth may not be in the future"):
+        StudentUpdateRequest(date_of_birth=date.today() + timedelta(days=1))
 
 
 def test_empty_patch_is_rejected() -> None:
