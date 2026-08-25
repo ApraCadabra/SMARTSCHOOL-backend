@@ -1,5 +1,7 @@
 """Role, permission, and permission-matrix persistence operations."""
 
+from __future__ import annotations
+
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload

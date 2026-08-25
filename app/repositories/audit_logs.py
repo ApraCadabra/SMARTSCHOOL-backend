@@ -1,5 +1,7 @@
 """Append-only audit-log persistence operations."""
 
+from __future__ import annotations
+
 from datetime import datetime
 from typing import Any
 
