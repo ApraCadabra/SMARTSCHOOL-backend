@@ -103,7 +103,13 @@ class TimetableRepository:
             statement = statement.where(scoped)
             count = count.where(scoped)
         statement = (
-            statement.distinct()
+            # Postgres requires SELECT DISTINCT's ORDER BY expressions to appear
+            # in the select list; day_id/start_time are functionally dependent on
+            # Timetable's own session_id, so adding them as extra columns doesn't
+            # change which rows count as distinct — `.scalars()` below still
+            # returns just the Timetable entities.
+            statement.add_columns(Session.day_id, Session.start_time)
+            .distinct()
             .options(*self._entry_options())
             .order_by(Session.day_id, Session.start_time, Timetable.timetable_id)
             .offset(offset)
