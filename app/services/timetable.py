@@ -2,6 +2,7 @@
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+from datetime import date
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -143,7 +144,7 @@ class TimetableService:
     ) -> TimetableGenerationResult:
         academic_year_id = data.academic_year_id
         if academic_year_id is None:
-            academic_year = await self.academic.get_current_academic_year()
+            academic_year = await self.academic.get_current_academic_year(date.today())
             if len(academic_year) != 1:
                 if not academic_year:
                     raise NotFoundError(
