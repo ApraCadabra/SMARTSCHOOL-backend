@@ -1,0 +1,56 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-smartschool}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-smartschool}
+      POSTGRES_DB: ${POSTGRES_DB:-smartschool}
+    volumes:
+      - smartschool_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-smartschool} -d ${POSTGRES_DB:-smartschool}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - smartschool
+
+  backend:
+    build:
+      context: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      SMARTSCHOOL_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-smartschool}:${POSTGRES_PASSWORD:-smartschool}@db:5432/${POSTGRES_DB:-smartschool}
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - smartschool_attachments:/app/private_uploads
+    networks:
+      - smartschool
+
+  frontend:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    # Served by nginx, which proxies /api/ to the backend container
+    # internally (see frontend/nginx.conf) — no CORS, no build-time API URL.
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      - backend
+    networks:
+      - smartschool
+
+volumes:
+  smartschool_db_data:
+  smartschool_attachments:
+
+networks:
+  smartschool:
+    driver: bridge
