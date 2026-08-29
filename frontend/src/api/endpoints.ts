@@ -337,7 +337,7 @@ export const AttachmentsApi = {
     return api.post<Attachment>('/attachments', form).then((r) => r.data)
   },
   remove: (id: number) => api.delete(`/attachments/${id}`),
-  contentUrl: (id: number) => `${api.defaults.baseURL}/attachments/${id}/content`,
+  content: (id: number) => api.get(`/attachments/${id}/content`, { responseType: 'blob' }),
 }
 
 // ---------- Admin ----------

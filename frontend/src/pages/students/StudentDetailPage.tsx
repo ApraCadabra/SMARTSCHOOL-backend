@@ -6,6 +6,7 @@ import { extractApiError } from '@/api/client'
 import { AttachmentsApi, EnrollmentsApi, GuardiansApi, StudentsApi } from '@/api/endpoints'
 import { useAuth } from '@/auth/AuthContext'
 import { AttendanceBadge, VerifiedBadge } from '@/components/ui/Badge'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { SearchSelect, type SearchOption } from '@/components/ui/SearchSelect'
 import { useToast } from '@/components/ui/Toast'
@@ -261,10 +262,36 @@ function AttachmentsTab({ studentId }: { studentId: number }) {
     }
   }
 
+  const [toDelete, setToDelete] = useState<{ attachment_id: number; original_name: string } | null>(null)
+
   const removeMutation = useMutation({
     mutationFn: (attachmentId: number) => AttachmentsApi.remove(attachmentId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['student-attachments', studentId] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['student-attachments', studentId] })
+      push('تم حذف المرفق', 'success')
+      setToDelete(null)
+    },
+    onError: (err) => push(extractApiError(err).message, 'danger'),
   })
+
+  const [downloadingId, setDownloadingId] = useState<number | null>(null)
+
+  async function onDownload(attachmentId: number, originalName: string) {
+    setDownloadingId(attachmentId)
+    try {
+      const response = await AttachmentsApi.content(attachmentId)
+      const url = URL.createObjectURL(response.data as Blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = originalName
+      link.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      push(extractApiError(err).message, 'danger')
+    } finally {
+      setDownloadingId(null)
+    }
+  }
 
   return (
     <div className="card">
@@ -302,11 +329,15 @@ function AttachmentsTab({ studentId }: { studentId: number }) {
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 6 }}>
-                <a className="btn btn--ghost btn--sm" href={AttachmentsApi.contentUrl(a.attachment_id)} target="_blank" rel="noreferrer">
+                <button
+                  className="btn btn--ghost btn--sm"
+                  onClick={() => onDownload(a.attachment_id, a.original_name)}
+                  disabled={downloadingId === a.attachment_id}
+                >
                   <Icon name="download" width={14} height={14} />
-                </a>
+                </button>
                 {(isAdmin || can('attachments.manage')) && (
-                  <button className="icon-btn" onClick={() => removeMutation.mutate(a.attachment_id)}>
+                  <button className="icon-btn" onClick={() => setToDelete(a)}>
                     <Icon name="trash" width={14} height={14} className="text-danger" />
                   </button>
                 )}
@@ -315,6 +346,17 @@ function AttachmentsTab({ studentId }: { studentId: number }) {
           ))}
         </ul>
       </div>
+
+      {toDelete && (
+        <ConfirmDialog
+          title="حذف المرفق"
+          message={`سيتم حذف الملف "${toDelete.original_name}" نهائياً ولا يمكن التراجع عن ذلك.`}
+          danger
+          busy={removeMutation.isPending}
+          onConfirm={() => removeMutation.mutate(toDelete.attachment_id)}
+          onCancel={() => setToDelete(null)}
+        />
+      )}
     </div>
   )
 }
