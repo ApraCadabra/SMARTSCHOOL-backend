@@ -87,16 +87,20 @@ function ClassSubjectsTab({ classId }: { classId: number }) {
   const [subject, setSubject] = useState<SearchOption | null>(null)
   const [teacher, setTeacher] = useState<SearchOption | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [editingId, setEditingId] = useState<number | null>(null)
+  const [newTeacher, setNewTeacher] = useState<SearchOption | null>(null)
 
   const query = useQuery({
     queryKey: ['class-subjects', classId],
     queryFn: () => ClassSubjectsApi.list({ class_id: classId, page_size: 100 }),
   })
 
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['class-subjects', classId] })
+
   const createMutation = useMutation({
     mutationFn: () => ClassSubjectsApi.create({ class_id: classId, subject_id: subject!.value, teacher_id: teacher!.value }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['class-subjects', classId] })
+      invalidate()
       setSubject(null)
       setTeacher(null)
       push('تم ربط المادة بالمعلم', 'success')
@@ -104,9 +108,21 @@ function ClassSubjectsTab({ classId }: { classId: number }) {
     onError: (err) => setError(extractApiError(err).message),
   })
 
+  const updateMutation = useMutation({
+    mutationFn: (data: { id: number; teacherId: number }) =>
+      ClassSubjectsApi.update(data.id, { teacher_id: data.teacherId }),
+    onSuccess: () => {
+      invalidate()
+      push('تم تحديث المعلم المسؤول', 'success')
+      setEditingId(null)
+      setNewTeacher(null)
+    },
+    onError: (err) => push(extractApiError(err).message, 'danger'),
+  })
+
   const removeMutation = useMutation({
     mutationFn: (id: number) => ClassSubjectsApi.remove(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['class-subjects', classId] }),
+    onSuccess: () => invalidate(),
   })
 
   const canManage = isAdmin || can('classes.manage')
@@ -139,18 +155,44 @@ function ClassSubjectsTab({ classId }: { classId: number }) {
       <div className="card__body">
         {query.data?.items?.length === 0 && <p className="muted">لا توجد مواد مرتبطة بهذا الفصل بعد.</p>}
         <ul className="stack-sm">
-          {(query.data?.items ?? []).map((cs) => (
-            <li key={cs.class_subject_id} className="flex-between" style={{ padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-              <span>
-                {subjectName(cs.subject_id)} — {teacherName(cs.teacher_id)}
-              </span>
-              {canManage && (
-                <button className="icon-btn" onClick={() => removeMutation.mutate(cs.class_subject_id)}>
-                  <Icon name="trash" width={14} height={14} className="text-danger" />
-                </button>
-              )}
-            </li>
-          ))}
+          {(query.data?.items ?? []).map((cs) =>
+            editingId === cs.class_subject_id ? (
+              <li key={cs.class_subject_id} style={{ padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span className="muted">{subjectName(cs.subject_id)} —</span>
+                  <div style={{ width: 200 }}>
+                    <SearchSelect value={newTeacher} onChange={setNewTeacher} loadOptions={loadTeacherOptions} placeholder="اختر المعلم الجديد" />
+                  </div>
+                  <button
+                    className="btn btn--primary btn--sm"
+                    disabled={!newTeacher || updateMutation.isPending}
+                    onClick={() => newTeacher && updateMutation.mutate({ id: cs.class_subject_id, teacherId: newTeacher.value })}
+                  >
+                    حفظ
+                  </button>
+                  <button className="btn btn--ghost btn--sm" onClick={() => { setEditingId(null); setNewTeacher(null) }}>
+                    إلغاء
+                  </button>
+                </div>
+              </li>
+            ) : (
+              <li key={cs.class_subject_id} className="flex-between" style={{ padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
+                <span>
+                  {subjectName(cs.subject_id)} — {teacherName(cs.teacher_id)}
+                </span>
+                {canManage && (
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    <button className="icon-btn" title="تغيير المعلم" onClick={() => setEditingId(cs.class_subject_id)}>
+                      <Icon name="edit" width={14} height={14} />
+                    </button>
+                    <button className="icon-btn" title="إلغاء الربط" onClick={() => removeMutation.mutate(cs.class_subject_id)}>
+                      <Icon name="trash" width={14} height={14} className="text-danger" />
+                    </button>
+                  </div>
+                )}
+              </li>
+            ),
+          )}
         </ul>
       </div>
     </div>

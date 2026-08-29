@@ -16,6 +16,7 @@ import { Icon } from '@/icons/Icon'
 export function SubjectsPage() {
   const { can, isAdmin } = useAuth()
   const [showCreate, setShowCreate] = useState(false)
+  const [toEdit, setToEdit] = useState<Subject | null>(null)
   const [toDelete, setToDelete] = useState<Subject | null>(null)
   const { push } = useToast()
   const queryClient = useQueryClient()
@@ -40,12 +41,17 @@ export function SubjectsPage() {
     {
       key: 'actions',
       header: '',
-      width: '60px',
+      width: '80px',
       render: (s) =>
         (isAdmin || can('subjects.manage')) && (
-          <button className="icon-btn" onClick={() => setToDelete(s)}>
-            <Icon name="trash" width={14} height={14} className="text-danger" />
-          </button>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button className="icon-btn" onClick={() => setToEdit(s)}>
+              <Icon name="edit" width={14} height={14} />
+            </button>
+            <button className="icon-btn" onClick={() => setToDelete(s)}>
+              <Icon name="trash" width={14} height={14} className="text-danger" />
+            </button>
+          </div>
         ),
     },
   ]
@@ -68,6 +74,7 @@ export function SubjectsPage() {
       <DataTable columns={columns} rows={query.data?.items ?? []} rowKey={(s) => s.subject_id} isLoading={query.isLoading} emptyTitle="لا توجد مواد دراسية بعد" />
 
       {showCreate && <SubjectFormDrawer onClose={() => setShowCreate(false)} />}
+      {toEdit && <SubjectFormDrawer subject={toEdit} onClose={() => setToEdit(null)} />}
 
       {toDelete && (
         <ConfirmDialog
@@ -83,21 +90,24 @@ export function SubjectsPage() {
   )
 }
 
-function SubjectFormDrawer({ onClose }: { onClose: () => void }) {
+function SubjectFormDrawer({ subject, onClose }: { subject?: Subject; onClose: () => void }) {
   const { push } = useToast()
   const queryClient = useQueryClient()
-  const [name, setName] = useState('')
-  const [gradeLevel, setGradeLevel] = useState(1)
-  const [totalGrade, setTotalGrade] = useState(100)
-  const [sessions, setSessions] = useState(3)
+  const isEdit = Boolean(subject)
+  const [name, setName] = useState(subject?.name ?? '')
+  const [gradeLevel, setGradeLevel] = useState(subject?.grade_level ?? 1)
+  const [totalGrade, setTotalGrade] = useState(subject?.total_grade ?? 100)
+  const [sessions, setSessions] = useState(subject?.number_of_sessions ?? 3)
   const [error, setError] = useState<string | null>(null)
 
   const mutation = useMutation({
-    mutationFn: () =>
-      SubjectsApi.create({ name, grade_level: gradeLevel, total_grade: totalGrade, number_of_sessions: sessions }),
+    mutationFn: () => {
+      const payload = { name, grade_level: gradeLevel, total_grade: totalGrade, number_of_sessions: sessions }
+      return isEdit ? SubjectsApi.update(subject!.subject_id, payload) : SubjectsApi.create(payload)
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['subjects'] })
-      push('تمت إضافة المادة بنجاح', 'success')
+      push(isEdit ? 'تم تحديث المادة' : 'تمت إضافة المادة بنجاح', 'success')
       onClose()
     },
     onError: (err) => setError(extractApiError(err).message),
@@ -105,7 +115,7 @@ function SubjectFormDrawer({ onClose }: { onClose: () => void }) {
 
   return (
     <Drawer
-      title="إضافة مادة دراسية"
+      title={isEdit ? 'تعديل مادة دراسية' : 'إضافة مادة دراسية'}
       onClose={onClose}
       footer={
         <>

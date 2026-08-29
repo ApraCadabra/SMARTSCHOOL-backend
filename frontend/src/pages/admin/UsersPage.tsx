@@ -23,6 +23,7 @@ const ROLE_BADGE_TONE: Record<string, 'success' | 'info' | 'accent' | 'neutral'>
 
 export function UsersPage() {
   const [showCreate, setShowCreate] = useState(false)
+  const [toEdit, setToEdit] = useState<User | null>(null)
   const [toDelete, setToDelete] = useState<User | null>(null)
   const [search, setSearch] = useState('')
   const { push } = useToast()
@@ -41,6 +42,15 @@ export function UsersPage() {
       queryClient.invalidateQueries({ queryKey: ['users'] })
       push('تم حذف المستخدم', 'success')
       setToDelete(null)
+    },
+    onError: (err) => push(extractApiError(err).message, 'danger'),
+  })
+
+  const restoreMutation = useMutation({
+    mutationFn: (id: number) => UsersApi.restore(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['users'] })
+      push('تم إعادة تفعيل المستخدم', 'success')
     },
     onError: (err) => push(extractApiError(err).message, 'danger'),
   })
@@ -65,13 +75,30 @@ export function UsersPage() {
     {
       key: 'actions',
       header: '',
-      width: '60px',
-      render: (u) =>
-        !u.deleted_at && (
-          <button className="icon-btn" onClick={() => setToDelete(u)}>
-            <Icon name="trash" width={14} height={14} className="text-danger" />
-          </button>
-        ),
+      width: '80px',
+      render: (u) => (
+        <div style={{ display: 'flex', gap: 4 }}>
+          {u.deleted_at ? (
+            <button
+              className="icon-btn"
+              title="إعادة تفعيل"
+              disabled={restoreMutation.isPending}
+              onClick={() => restoreMutation.mutate(u.user_id)}
+            >
+              <Icon name="restore" width={14} height={14} />
+            </button>
+          ) : (
+            <>
+              <button className="icon-btn" title="تعديل" onClick={() => setToEdit(u)}>
+                <Icon name="edit" width={14} height={14} />
+              </button>
+              <button className="icon-btn" title="حذف" onClick={() => setToDelete(u)}>
+                <Icon name="trash" width={14} height={14} className="text-danger" />
+              </button>
+            </>
+          )}
+        </div>
+      ),
     },
   ]
 
@@ -103,6 +130,14 @@ export function UsersPage() {
 
       {showCreate && <UserFormDrawer roles={rolesQuery.data?.items ?? []} onClose={() => setShowCreate(false)} />}
 
+      {toEdit && (
+        <UserFormDrawer
+          roles={rolesQuery.data?.items ?? []}
+          user={toEdit}
+          onClose={() => setToEdit(null)}
+        />
+      )}
+
       {toDelete && (
         <ConfirmDialog
           title="حذف المستخدم"
@@ -117,22 +152,30 @@ export function UsersPage() {
   )
 }
 
-function UserFormDrawer({ roles, onClose }: { roles: Role[]; onClose: () => void }) {
+function UserFormDrawer({ roles, user, onClose }: { roles: Role[]; user?: User; onClose: () => void }) {
   const { push } = useToast()
   const queryClient = useQueryClient()
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
+  const isEdit = Boolean(user)
+  const [name, setName] = useState(user?.name ?? '')
+  const [email, setEmail] = useState(user?.email ?? '')
   const [password, setPassword] = useState('')
-  const [phone, setPhone] = useState('')
-  const [roleId, setRoleId] = useState<number | ''>('')
+  const [phone, setPhone] = useState(user?.phone_number ?? '')
+  const [roleId, setRoleId] = useState<number | ''>(user?.role_id ?? '')
   const [error, setError] = useState<string | null>(null)
 
   const mutation = useMutation({
     mutationFn: () =>
-      UsersApi.create({ name, email, password, role_id: Number(roleId), phone_number: phone || null }),
+      isEdit
+        ? UsersApi.update(user!.user_id, {
+            name,
+            email,
+            role_id: Number(roleId),
+            phone_number: phone || null,
+          })
+        : UsersApi.create({ name, email, password, role_id: Number(roleId), phone_number: phone || null }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] })
-      push('تمت إضافة المستخدم بنجاح', 'success')
+      push(isEdit ? 'تم تحديث بيانات المستخدم' : 'تمت إضافة المستخدم بنجاح', 'success')
       onClose()
     },
     onError: (err) => setError(extractApiError(err).message),
@@ -140,7 +183,7 @@ function UserFormDrawer({ roles, onClose }: { roles: Role[]; onClose: () => void
 
   return (
     <Drawer
-      title="إضافة مستخدم"
+      title={isEdit ? 'تعديل مستخدم' : 'إضافة مستخدم'}
       onClose={onClose}
       footer={
         <>
@@ -149,7 +192,7 @@ function UserFormDrawer({ roles, onClose }: { roles: Role[]; onClose: () => void
           </button>
           <button
             className="btn btn--primary"
-            disabled={!name.trim() || !email.trim() || password.length < 8 || !roleId || mutation.isPending}
+            disabled={!name.trim() || !email.trim() || (!isEdit && password.length < 8) || !roleId || mutation.isPending}
             onClick={() => mutation.mutate()}
           >
             {mutation.isPending ? 'جارٍ الحفظ...' : 'حفظ'}
@@ -164,9 +207,11 @@ function UserFormDrawer({ roles, onClose }: { roles: Role[]; onClose: () => void
       <Field label="البريد الإلكتروني">
         <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       </Field>
-      <Field label="كلمة المرور" hint="8 أحرف على الأقل">
-        <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-      </Field>
+      {!isEdit && (
+        <Field label="كلمة المرور" hint="8 أحرف على الأقل">
+          <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </Field>
+      )}
       <Field label="الدور الوظيفي">
         <select className="input" value={roleId} onChange={(e) => setRoleId(Number(e.target.value))}>
           <option value="">اختر الدور</option>
@@ -180,6 +225,11 @@ function UserFormDrawer({ roles, onClose }: { roles: Role[]; onClose: () => void
       <Field label="رقم الهاتف" hint="اختياري">
         <input className="input" value={phone} onChange={(e) => setPhone(e.target.value)} />
       </Field>
+      {isEdit && (
+        <p className="muted" style={{ fontSize: 12 }}>
+          لتغيير كلمة مرور المستخدم، اطلب منه استخدام «تغيير كلمة المرور» من حسابه، أو تواصل مع الدعم الفني.
+        </p>
+      )}
     </Drawer>
   )
 }

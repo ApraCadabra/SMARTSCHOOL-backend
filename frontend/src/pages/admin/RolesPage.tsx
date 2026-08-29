@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { extractApiError } from '@/api/client'
 import { PermissionsApi, RolesApi } from '@/api/endpoints'
 import type { Role } from '@/api/types'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Drawer } from '@/components/ui/Drawer'
 import { Field } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -15,6 +16,8 @@ export function RolesPage() {
   const { push } = useToast()
   const queryClient = useQueryClient()
   const [showCreate, setShowCreate] = useState(false)
+  const [toRename, setToRename] = useState<Role | null>(null)
+  const [toDelete, setToDelete] = useState<Role | null>(null)
   const [selectedRole, setSelectedRole] = useState<Role | null>(null)
   const [checked, setChecked] = useState<Set<number>>(new Set())
 
@@ -72,6 +75,17 @@ export function RolesPage() {
     })
   }
 
+  const removeMutation = useMutation({
+    mutationFn: (id: number) => RolesApi.remove(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['roles'] })
+      push('تم حذف الدور', 'success')
+      setToDelete(null)
+      setSelectedRole((prev) => (prev?.role_id === toDelete?.role_id ? null : prev))
+    },
+    onError: (err) => push(extractApiError(err).message, 'danger'),
+  })
+
   return (
     <div>
       <PageHeader
@@ -92,13 +106,14 @@ export function RolesPage() {
           </div>
           <ul style={{ padding: 6 }}>
             {(rolesQuery.data?.items ?? []).map((role) => (
-              <li key={role.role_id}>
+              <li key={role.role_id} style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                 <button
                   className="sidebar__link"
                   style={{
                     color: selectedRole?.role_id === role.role_id ? 'var(--primary-dark)' : 'var(--ink)',
                     background: selectedRole?.role_id === role.role_id ? 'var(--primary-soft)' : 'transparent',
-                    width: '100%',
+                    flex: 1,
+                    minWidth: 0,
                     fontWeight: 600,
                     justifyContent: 'space-between',
                   }}
@@ -111,6 +126,12 @@ export function RolesPage() {
                       <span style={{ display: 'block', fontSize: 11, opacity: 0.7, fontWeight: 500 }}>{role.name}</span>
                     </span>
                   </span>
+                </button>
+                <button className="icon-btn" title="إعادة تسمية" onClick={() => setToRename(role)}>
+                  <Icon name="edit" width={13} height={13} />
+                </button>
+                <button className="icon-btn" title="حذف الدور" onClick={() => setToDelete(role)}>
+                  <Icon name="trash" width={13} height={13} className="text-danger" />
                 </button>
               </li>
             ))}
@@ -189,21 +210,34 @@ export function RolesPage() {
       </div>
 
       {showCreate && <RoleFormDrawer onClose={() => setShowCreate(false)} />}
+      {toRename && <RoleFormDrawer role={toRename} onClose={() => setToRename(null)} />}
+
+      {toDelete && (
+        <ConfirmDialog
+          title="حذف الدور"
+          message={`سيتم حذف دور «${roleDisplayName(toDelete.name)}» نهائياً. لن يكون هذا ممكناً إذا كان هناك مستخدمون مرتبطون بهذا الدور حالياً.`}
+          danger
+          busy={removeMutation.isPending}
+          onConfirm={() => removeMutation.mutate(toDelete.role_id)}
+          onCancel={() => setToDelete(null)}
+        />
+      )}
     </div>
   )
 }
 
-function RoleFormDrawer({ onClose }: { onClose: () => void }) {
+function RoleFormDrawer({ role, onClose }: { role?: Role; onClose: () => void }) {
   const { push } = useToast()
   const queryClient = useQueryClient()
-  const [name, setName] = useState('')
+  const isEdit = Boolean(role)
+  const [name, setName] = useState(role?.name ?? '')
   const [error, setError] = useState<string | null>(null)
 
   const mutation = useMutation({
-    mutationFn: () => RolesApi.create(name),
+    mutationFn: () => (isEdit ? RolesApi.update(role!.role_id, name) : RolesApi.create(name)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['roles'] })
-      push('تمت إضافة الدور بنجاح', 'success')
+      push(isEdit ? 'تمت إعادة تسمية الدور' : 'تمت إضافة الدور بنجاح', 'success')
       onClose()
     },
     onError: (err) => setError(extractApiError(err).message),
@@ -211,7 +245,7 @@ function RoleFormDrawer({ onClose }: { onClose: () => void }) {
 
   return (
     <Drawer
-      title="إضافة دور وظيفي"
+      title={isEdit ? 'إعادة تسمية الدور' : 'إضافة دور وظيفي'}
       onClose={onClose}
       footer={
         <>

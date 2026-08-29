@@ -278,7 +278,7 @@ export const StudentGradesApi = {
     api.post<StudentGrade>('/student-grades', data).then((r) => r.data),
   bulkCreate: (rows: StudentGradeCreatePayload[]) =>
     api.post<StudentGrade[]>('/student-grades/bulk', { rows }).then((r) => r.data),
-  update: (id: number, data: Partial<{ value: number }>) =>
+  update: (id: number, data: Partial<{ value: number; semester: 1 | 2 }>) =>
     api.patch<StudentGrade>(`/student-grades/${id}`, data).then((r) => r.data),
   remove: (id: number) => api.delete(`/student-grades/${id}`),
 }
@@ -300,6 +300,7 @@ export const DaysApi = {
   // at most 7 rows — one per weekday — so pagination doesn't apply).
   list: () => api.get<SchoolDay[]>('/days').then((r) => r.data),
   create: (day: WeekDay) => api.post<SchoolDay>('/days', { day }).then((r) => r.data),
+  update: (id: number, day: WeekDay) => api.patch<SchoolDay>(`/days/${id}`, { day }).then((r) => r.data),
   remove: (id: number) => api.delete(`/days/${id}`),
 }
 

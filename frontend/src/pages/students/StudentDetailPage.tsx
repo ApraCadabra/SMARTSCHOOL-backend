@@ -4,9 +4,12 @@ import { useNavigate, useParams } from 'react-router-dom'
 
 import { extractApiError } from '@/api/client'
 import { AttachmentsApi, EnrollmentsApi, GuardiansApi, StudentsApi } from '@/api/endpoints'
+import type { Gender } from '@/api/types'
 import { useAuth } from '@/auth/AuthContext'
 import { AttendanceBadge, VerifiedBadge } from '@/components/ui/Badge'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
+import { Drawer } from '@/components/ui/Drawer'
+import { Field } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { SearchSelect, type SearchOption } from '@/components/ui/SearchSelect'
 import { useToast } from '@/components/ui/Toast'
@@ -26,6 +29,7 @@ export function StudentDetailPage() {
   const { push } = useToast()
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<Tab>('overview')
+  const [showEdit, setShowEdit] = useState(false)
 
   const studentQuery = useQuery({ queryKey: ['student', id], queryFn: () => StudentsApi.get(id) })
   const guardianQuery = useQuery({
@@ -66,6 +70,12 @@ export function StudentDetailPage() {
         actions={
           <>
             <VerifiedBadge verified={student.is_verified} />
+            {(isAdmin || can('students.manage')) && (
+              <button className="btn btn--secondary btn--sm" onClick={() => setShowEdit(true)}>
+                <Icon name="edit" width={14} height={14} />
+                تعديل البيانات
+              </button>
+            )}
             {!student.is_verified && (isAdmin || can('students.verify')) && (
               <button className="btn btn--secondary btn--sm" onClick={() => verifyMutation.mutate()} disabled={verifyMutation.isPending}>
                 <Icon name="check" width={14} height={14} />
@@ -134,7 +144,73 @@ export function StudentDetailPage() {
       {tab === 'attendance' && <AttendanceTab studentId={id} />}
       {tab === 'attachments' && <AttachmentsTab studentId={id} />}
       {tab === 'report' && <ReportCardTab studentId={id} studentName={student.name} />}
+
+      {showEdit && <StudentEditDrawer student={student} onClose={() => setShowEdit(false)} />}
     </div>
+  )
+}
+
+function StudentEditDrawer({
+  student,
+  onClose,
+}: {
+  student: { student_id: number; name: string; gender: Gender; date_of_birth: string; address: string | null }
+  onClose: () => void
+}) {
+  const { push } = useToast()
+  const queryClient = useQueryClient()
+  const [name, setName] = useState(student.name)
+  const [gender, setGender] = useState<Gender>(student.gender)
+  const [dob, setDob] = useState(student.date_of_birth)
+  const [address, setAddress] = useState(student.address ?? '')
+  const [error, setError] = useState<string | null>(null)
+
+  const mutation = useMutation({
+    mutationFn: () =>
+      StudentsApi.update(student.student_id, { name, gender, date_of_birth: dob, address: address || null }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['student', student.student_id] })
+      queryClient.invalidateQueries({ queryKey: ['students'] })
+      push('تم تحديث بيانات الطالب', 'success')
+      onClose()
+    },
+    onError: (err) => setError(extractApiError(err).message),
+  })
+
+  return (
+    <Drawer
+      title="تعديل بيانات الطالب"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn btn--secondary" onClick={onClose}>
+            إلغاء
+          </button>
+          <button className="btn btn--primary" disabled={!name.trim() || !dob || mutation.isPending} onClick={() => mutation.mutate()}>
+            {mutation.isPending ? 'جارٍ الحفظ...' : 'حفظ'}
+          </button>
+        </>
+      }
+    >
+      {error && <div className="banner banner--danger">{error}</div>}
+      <Field label="الاسم الكامل">
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <div className="form-grid">
+        <Field label="الجنس">
+          <select className="input" value={gender} onChange={(e) => setGender(e.target.value as Gender)}>
+            <option value="MALE">ذكر</option>
+            <option value="FEMALE">أنثى</option>
+          </select>
+        </Field>
+        <Field label="تاريخ الميلاد">
+          <input className="input" type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
+        </Field>
+      </div>
+      <Field label="العنوان" hint="اختياري">
+        <input className="input" value={address} onChange={(e) => setAddress(e.target.value)} />
+      </Field>
+    </Drawer>
   )
 }
 
@@ -145,25 +221,53 @@ function EnrollmentTab({ studentId }: { studentId: number }) {
   const { className } = useDirectory()
   const [pickedClass, setPickedClass] = useState<SearchOption | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [movingId, setMovingId] = useState<number | null>(null)
+  const [moveTarget, setMoveTarget] = useState<SearchOption | null>(null)
+  const [toRemove, setToRemove] = useState<number | null>(null)
+  const canManage = isAdmin || can('enrollments.manage')
 
   const query = useQuery({
     queryKey: ['student-enrollments', studentId],
     queryFn: () => StudentsApi.enrollments(studentId),
   })
 
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['student-enrollments', studentId] })
+
   const mutation = useMutation({
     mutationFn: (classId: number) => EnrollmentsApi.create({ student_id: studentId, class_id: classId }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['student-enrollments', studentId] })
+      invalidate()
       setPickedClass(null)
       push('تم تسجيل الطالب في الفصل', 'success')
     },
     onError: (err) => setError(extractApiError(err).message),
   })
 
+  const moveMutation = useMutation({
+    mutationFn: (data: { enrollmentId: number; classId: number }) =>
+      EnrollmentsApi.update(data.enrollmentId, { class_id: data.classId }),
+    onSuccess: () => {
+      invalidate()
+      push('تم نقل الطالب إلى الفصل الجديد', 'success')
+      setMovingId(null)
+      setMoveTarget(null)
+    },
+    onError: (err) => push(extractApiError(err).message, 'danger'),
+  })
+
+  const removeMutation = useMutation({
+    mutationFn: (enrollmentId: number) => EnrollmentsApi.remove(enrollmentId),
+    onSuccess: () => {
+      invalidate()
+      push('تم إلغاء تسجيل الطالب من الفصل', 'success')
+      setToRemove(null)
+    },
+    onError: (err) => push(extractApiError(err).message, 'danger'),
+  })
+
   return (
     <div className="card">
-      {(isAdmin || can('enrollments.manage')) && (
+      {canManage && (
         <div className="table-toolbar" style={{ gap: 10 }}>
           <div style={{ width: 260 }}>
             <SearchSelect value={pickedClass} onChange={setPickedClass} loadOptions={loadClassOptions} placeholder="اختر فصلاً للتسجيل" />
@@ -187,13 +291,56 @@ function EnrollmentTab({ studentId }: { studentId: number }) {
         {query.data?.length === 0 && <p className="muted">لا يوجد سجل تسجيل لهذا الطالب بعد.</p>}
         <ul className="stack-sm">
           {query.data?.map((e) => (
-            <li key={e.enrollment_id} className="flex-between" style={{ padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-              <span>{className(e.class_id)}</span>
-              <span className="muted mono-num">تسجيل #{e.enrollment_id}</span>
+            <li key={e.enrollment_id} style={{ padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
+              {movingId === e.enrollment_id ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ width: 220 }}>
+                    <SearchSelect value={moveTarget} onChange={setMoveTarget} loadOptions={loadClassOptions} placeholder="اختر الفصل الجديد" />
+                  </div>
+                  <button
+                    className="btn btn--primary btn--sm"
+                    disabled={!moveTarget || moveMutation.isPending}
+                    onClick={() => moveTarget && moveMutation.mutate({ enrollmentId: e.enrollment_id, classId: moveTarget.value })}
+                  >
+                    نقل
+                  </button>
+                  <button className="btn btn--ghost btn--sm" onClick={() => { setMovingId(null); setMoveTarget(null) }}>
+                    إلغاء
+                  </button>
+                </div>
+              ) : (
+                <div className="flex-between">
+                  <span>{className(e.class_id)}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span className="muted mono-num">تسجيل #{e.enrollment_id}</span>
+                    {canManage && (
+                      <>
+                        <button className="icon-btn" title="نقل لفصل آخر" onClick={() => setMovingId(e.enrollment_id)}>
+                          <Icon name="edit" width={13} height={13} />
+                        </button>
+                        <button className="icon-btn" title="إلغاء التسجيل" onClick={() => setToRemove(e.enrollment_id)}>
+                          <Icon name="trash" width={13} height={13} className="text-danger" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
             </li>
           ))}
         </ul>
       </div>
+
+      {toRemove !== null && (
+        <ConfirmDialog
+          title="إلغاء تسجيل الطالب"
+          message="سيتم إلغاء تسجيل الطالب من هذا الفصل."
+          danger
+          busy={removeMutation.isPending}
+          onConfirm={() => removeMutation.mutate(toRemove)}
+          onCancel={() => setToRemove(null)}
+        />
+      )}
     </div>
   )
 }

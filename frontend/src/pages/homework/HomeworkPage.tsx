@@ -20,7 +20,9 @@ import { useDirectory } from '@/lib/useDirectory'
 export function HomeworkPage() {
   const { can, isAdmin } = useAuth()
   const [showCreate, setShowCreate] = useState(false)
+  const [toEdit, setToEdit] = useState<Homework | null>(null)
   const [expanded, setExpanded] = useState<number | null>(null)
+  const canManage = isAdmin || can('homework.manage')
   const query = useQuery({ queryKey: ['homework'], queryFn: () => HomeworkApi.list({ page_size: 50 }) })
 
   const columns: Column<Homework>[] = [
@@ -28,13 +30,20 @@ export function HomeworkPage() {
     { key: 'date', header: 'تاريخ التسليم', render: (h) => <span className="mono-num">{formatDate(h.date)}</span> },
     { key: 'semester', header: 'الفصل الدراسي', render: (h) => <Badge tone="neutral">الفصل {h.semester}</Badge> },
     {
-      key: 'expand',
+      key: 'actions',
       header: '',
-      width: '50px',
+      width: '85px',
       render: (h) => (
-        <button className="icon-btn" onClick={(e) => { e.stopPropagation(); setExpanded(expanded === h.homework_id ? null : h.homework_id) }}>
-          <Icon name="chevron-down" width={14} height={14} style={{ transform: expanded === h.homework_id ? 'rotate(180deg)' : undefined }} />
-        </button>
+        <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
+          {canManage && (
+            <button className="icon-btn" onClick={(e) => { e.stopPropagation(); setToEdit(h) }}>
+              <Icon name="edit" width={14} height={14} />
+            </button>
+          )}
+          <button className="icon-btn" onClick={(e) => { e.stopPropagation(); setExpanded(expanded === h.homework_id ? null : h.homework_id) }}>
+            <Icon name="chevron-down" width={14} height={14} style={{ transform: expanded === h.homework_id ? 'rotate(180deg)' : undefined }} />
+          </button>
+        </div>
       ),
     },
   ]
@@ -66,6 +75,7 @@ export function HomeworkPage() {
       {expanded !== null && <HomeworkCompletion homeworkId={expanded} onClose={() => setExpanded(null)} />}
 
       {showCreate && <HomeworkFormDrawer onClose={() => setShowCreate(false)} />}
+      {toEdit && <HomeworkFormDrawer homework={toEdit} onClose={() => setToEdit(null)} />}
     </div>
   )
 }
@@ -110,21 +120,24 @@ function HomeworkCompletion({ homeworkId, onClose }: { homeworkId: number; onClo
   )
 }
 
-function HomeworkFormDrawer({ onClose }: { onClose: () => void }) {
+function HomeworkFormDrawer({ homework, onClose }: { homework?: Homework; onClose: () => void }) {
   const { push } = useToast()
   const queryClient = useQueryClient()
+  const isEdit = Boolean(homework)
   const [classSubject, setClassSubject] = useState<SearchOption | null>(null)
-  const [details, setDetails] = useState('')
-  const [semester, setSemester] = useState<1 | 2>(1)
-  const [date, setDate] = useState(todayIso())
+  const [details, setDetails] = useState(homework?.details ?? '')
+  const [semester, setSemester] = useState<1 | 2>(homework?.semester ?? 1)
+  const [date, setDate] = useState(homework?.date ?? todayIso())
   const [error, setError] = useState<string | null>(null)
 
   const mutation = useMutation({
     mutationFn: () =>
-      HomeworkApi.create({ class_subject_id: classSubject!.value, details, semester, date }),
+      isEdit
+        ? HomeworkApi.update(homework!.homework_id, { details, semester, date })
+        : HomeworkApi.create({ class_subject_id: classSubject!.value, details, semester, date }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['homework'] })
-      push('تمت إضافة الواجب بنجاح', 'success')
+      push(isEdit ? 'تم تحديث الواجب' : 'تمت إضافة الواجب بنجاح', 'success')
       onClose()
     },
     onError: (err) => setError(extractApiError(err).message),
@@ -132,7 +145,7 @@ function HomeworkFormDrawer({ onClose }: { onClose: () => void }) {
 
   return (
     <Drawer
-      title="إضافة واجب"
+      title={isEdit ? 'تعديل واجب' : 'إضافة واجب'}
       onClose={onClose}
       footer={
         <>
@@ -141,7 +154,7 @@ function HomeworkFormDrawer({ onClose }: { onClose: () => void }) {
           </button>
           <button
             className="btn btn--primary"
-            disabled={!classSubject || !details.trim() || mutation.isPending}
+            disabled={(!isEdit && !classSubject) || !details.trim() || mutation.isPending}
             onClick={() => mutation.mutate()}
           >
             {mutation.isPending ? 'جارٍ الحفظ...' : 'حفظ'}
@@ -150,9 +163,11 @@ function HomeworkFormDrawer({ onClose }: { onClose: () => void }) {
       }
     >
       {error && <div className="banner banner--danger">{error}</div>}
-      <Field label="الفصل والمادة">
-        <SearchSelect value={classSubject} onChange={setClassSubject} loadOptions={loadClassSubjectOptions} placeholder="اختر الفصل والمادة" />
-      </Field>
+      {!isEdit && (
+        <Field label="الفصل والمادة">
+          <SearchSelect value={classSubject} onChange={setClassSubject} loadOptions={loadClassSubjectOptions} placeholder="اختر الفصل والمادة" />
+        </Field>
+      )}
       <Field label="تفاصيل الواجب">
         <textarea className="input" value={details} onChange={(e) => setDetails(e.target.value)} rows={4} />
       </Field>
