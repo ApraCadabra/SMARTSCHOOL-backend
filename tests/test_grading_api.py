@@ -136,6 +136,33 @@ def test_grade_total_and_existing_student_value_constraints(
     assert lower_maximum.json()["code"] == "GRADE_VALUE_IN_USE"
 
 
+def test_grade_list_search_filters_by_name(client: TestClient, seed_account) -> None:
+    context = seed_grading_context(client, seed_account)
+    create_grade(client, context["admin_headers"], context["subject_id"], value=50)
+    second_subject_id = create_subject(client, context["admin_headers"], name="Science")
+    create_grade(client, context["admin_headers"], second_subject_id, value=50)
+    quiz = client.post(
+        "/api/v1/grades",
+        headers=context["admin_headers"],
+        json={"subject_id": second_subject_id, "name": "Quiz", "value": 30},
+    )
+    assert quiz.status_code == 201, quiz.text
+
+    matched = client.get(
+        "/api/v1/grades", headers=context["admin_headers"], params={"search": "quiz"}
+    )
+    assert matched.status_code == 200
+    assert [g["name"] for g in matched.json()["items"]] == ["Quiz"]
+
+    unmatched = client.get(
+        "/api/v1/grades",
+        headers=context["admin_headers"],
+        params={"search": "does-not-exist"},
+    )
+    assert unmatched.status_code == 200
+    assert unmatched.json()["items"] == []
+
+
 def test_student_grade_enrollment_value_and_teacher_row_rules(
     client: TestClient, seed_account
 ) -> None:

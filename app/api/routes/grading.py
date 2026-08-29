@@ -40,6 +40,7 @@ async def list_grades(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=200)] = 50,
     subject_id: Annotated[int | None, Query(gt=0)] = None,
+    search: Annotated[str | None, Query(max_length=200)] = None,
     include_deleted: bool = False,
 ) -> PagedGrades:
     return await service.list_grades(
@@ -47,6 +48,7 @@ async def list_grades(
         page=page,
         page_size=page_size,
         subject_id=subject_id,
+        search=search,
         include_deleted=include_deleted,
     )
 

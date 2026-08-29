@@ -38,12 +38,16 @@ class GradingRepository:
         offset: int,
         limit: int,
         subject_id: int | None,
+        search: str | None = None,
         include_deleted: bool,
     ) -> tuple[list[Grade], int]:
         filters = [] if include_deleted else [Grade.deleted_at.is_(None)]
         filters.append(Subject.deleted_at.is_(None))
         if subject_id is not None:
             filters.append(Grade.subject_id == subject_id)
+        if search:
+            pattern = f"%{search.casefold()}%"
+            filters.append(func.lower(Grade.name).like(pattern))
         statement = (
             select(Grade)
             .join(Grade.subject)
