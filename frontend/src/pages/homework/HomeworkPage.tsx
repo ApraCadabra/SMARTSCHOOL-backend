@@ -63,14 +63,14 @@ export function HomeworkPage() {
         onRowClick={(h) => setExpanded(expanded === h.homework_id ? null : h.homework_id)}
       />
 
-      {expanded !== null && <HomeworkCompletion homeworkId={expanded} />}
+      {expanded !== null && <HomeworkCompletion homeworkId={expanded} onClose={() => setExpanded(null)} />}
 
       {showCreate && <HomeworkFormDrawer onClose={() => setShowCreate(false)} />}
     </div>
   )
 }
 
-function HomeworkCompletion({ homeworkId }: { homeworkId: number }) {
+function HomeworkCompletion({ homeworkId, onClose }: { homeworkId: number; onClose: () => void }) {
   const { can, isAdmin } = useAuth()
   const queryClient = useQueryClient()
   const { studentName } = useDirectory()
@@ -85,33 +85,28 @@ function HomeworkCompletion({ homeworkId }: { homeworkId: number }) {
   const canManage = isAdmin || can('homework.manage')
 
   return (
-    <div className="card" style={{ marginTop: 12 }}>
-      <div className="card__header">
-        <h2>حالة الإنجاز</h2>
-      </div>
-      <div className="card__body">
-        {query.data?.length === 0 && <p className="muted">لا يوجد طلاب مرتبطون بهذا الواجب.</p>}
-        <ul className="stack-sm">
-          {query.data?.map((sh) => (
-            <li key={sh.student_id} className="flex-between" style={{ padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-              <span>{studentName(sh.student_id)}</span>
-              <button
-                className="btn btn--sm"
-                disabled={!canManage || toggleMutation.isPending}
-                onClick={() => toggleMutation.mutate({ studentId: sh.student_id, done: !sh.is_completed })}
-                style={
-                  sh.is_completed
-                    ? { background: 'var(--success-soft)', color: 'var(--success)' }
-                    : { background: 'var(--surface-sunken)', color: 'var(--ink-soft)' }
-                }
-              >
-                {sh.is_completed ? 'منجَز' : 'غير منجَز'}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
+    <Drawer title="حالة الإنجاز" onClose={onClose} footer={<button className="btn btn--secondary" onClick={onClose}>إغلاق</button>}>
+      {query.data?.length === 0 && <p className="muted">لا يوجد طلاب مرتبطون بهذا الواجب.</p>}
+      <ul className="stack-sm">
+        {query.data?.map((sh) => (
+          <li key={sh.student_id} className="flex-between" style={{ padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
+            <span>{studentName(sh.student_id)}</span>
+            <button
+              className="btn btn--sm"
+              disabled={!canManage || toggleMutation.isPending}
+              onClick={() => toggleMutation.mutate({ studentId: sh.student_id, done: !sh.is_completed })}
+              style={
+                sh.is_completed
+                  ? { background: 'var(--success-soft)', color: 'var(--success)' }
+                  : { background: 'var(--surface-sunken)', color: 'var(--ink-soft)' }
+              }
+            >
+              {sh.is_completed ? 'منجَز' : 'غير منجَز'}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Drawer>
   )
 }
 

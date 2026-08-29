@@ -43,6 +43,7 @@ class GradingService:
         page: int,
         page_size: int,
         subject_id: int | None,
+        search: str | None = None,
         include_deleted: bool,
     ) -> PagedGrades:
         self._require_admin_for_deleted(actor, include_deleted)
@@ -50,6 +51,7 @@ class GradingService:
             offset=(page - 1) * page_size,
             limit=page_size,
             subject_id=subject_id,
+            search=search,
             include_deleted=include_deleted,
         )
         return PagedGrades(
