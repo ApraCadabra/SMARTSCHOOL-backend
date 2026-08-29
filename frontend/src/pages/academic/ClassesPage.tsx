@@ -26,6 +26,7 @@ export function ClassesPage() {
   const queryClient = useQueryClient()
   const [showCreate, setShowCreate] = useState(false)
   const [search, setSearch] = useState('')
+  const [toEdit, setToEdit] = useState<SchoolClass | null>(null)
   const [toDelete, setToDelete] = useState<SchoolClass | null>(null)
   const { teacherName } = useDirectory()
 
@@ -96,19 +97,30 @@ export function ClassesPage() {
     {
       key: 'actions',
       header: '',
-      width: '70px',
+      width: '95px',
       render: (c) => (
         <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
           {canManage && (
-            <button
-              className="icon-btn"
-              onClick={(e) => {
-                e.stopPropagation()
-                setToDelete(c)
-              }}
-            >
-              <Icon name="trash" width={14} height={14} className="text-danger" />
-            </button>
+            <>
+              <button
+                className="icon-btn"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setToEdit(c)
+                }}
+              >
+                <Icon name="edit" width={14} height={14} />
+              </button>
+              <button
+                className="icon-btn"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setToDelete(c)
+                }}
+              >
+                <Icon name="trash" width={14} height={14} className="text-danger" />
+              </button>
+            </>
           )}
           <Icon name="chevron-start" width={14} height={14} className="muted" style={{ transform: 'rotate(180deg)' }} />
         </div>
@@ -147,6 +159,14 @@ export function ClassesPage() {
       </div>
 
       {showCreate && <ClassFormDrawer onClose={() => setShowCreate(false)} />}
+      {toEdit && (
+        <ClassFormDrawer
+          classItem={toEdit}
+          initialYearLabel={yearNameById.get(toEdit.academic_year_id)}
+          initialSupervisorLabel={teacherName(toEdit.supervisor_id)}
+          onClose={() => setToEdit(null)}
+        />
+      )}
 
       {toDelete && (
         <ConfirmDialog
@@ -162,26 +182,43 @@ export function ClassesPage() {
   )
 }
 
-function ClassFormDrawer({ onClose }: { onClose: () => void }) {
+function ClassFormDrawer({
+  classItem,
+  initialYearLabel,
+  initialSupervisorLabel,
+  onClose,
+}: {
+  classItem?: SchoolClass
+  initialYearLabel?: string
+  initialSupervisorLabel?: string
+  onClose: () => void
+}) {
   const { push } = useToast()
   const queryClient = useQueryClient()
-  const [name, setName] = useState('')
-  const [gradeLevel, setGradeLevel] = useState(1)
-  const [year, setYear] = useState<SearchOption | null>(null)
-  const [supervisor, setSupervisor] = useState<SearchOption | null>(null)
+  const isEdit = Boolean(classItem)
+  const [name, setName] = useState(classItem?.name ?? '')
+  const [gradeLevel, setGradeLevel] = useState(classItem?.grade_level ?? 1)
+  const [year, setYear] = useState<SearchOption | null>(
+    classItem ? { value: classItem.academic_year_id, label: initialYearLabel ?? `#${classItem.academic_year_id}` } : null,
+  )
+  const [supervisor, setSupervisor] = useState<SearchOption | null>(
+    classItem ? { value: classItem.supervisor_id, label: initialSupervisorLabel ?? `#${classItem.supervisor_id}` } : null,
+  )
   const [error, setError] = useState<string | null>(null)
 
   const mutation = useMutation({
-    mutationFn: () =>
-      ClassesApi.create({
+    mutationFn: () => {
+      const payload = {
         name,
         grade_level: gradeLevel,
         academic_year_id: year!.value,
         supervisor_id: supervisor!.value,
-      }),
+      }
+      return isEdit ? ClassesApi.update(classItem!.class_id, payload) : ClassesApi.create(payload)
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['classes'] })
-      push('تمت إضافة الفصل بنجاح', 'success')
+      push(isEdit ? 'تم تحديث الفصل' : 'تمت إضافة الفصل بنجاح', 'success')
       onClose()
     },
     onError: (err) => setError(extractApiError(err).message),
@@ -198,7 +235,7 @@ function ClassFormDrawer({ onClose }: { onClose: () => void }) {
 
   return (
     <Drawer
-      title="إضافة فصل دراسي"
+      title={isEdit ? 'تعديل فصل دراسي' : 'إضافة فصل دراسي'}
       onClose={onClose}
       footer={
         <>

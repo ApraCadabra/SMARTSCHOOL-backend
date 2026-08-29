@@ -17,6 +17,7 @@ import { formatDate } from '@/lib/format'
 export function AcademicYearsPage() {
   const { can, isAdmin } = useAuth()
   const [showCreate, setShowCreate] = useState(false)
+  const [toEdit, setToEdit] = useState<AcademicYear | null>(null)
   const [toDelete, setToDelete] = useState<AcademicYear | null>(null)
   const { push } = useToast()
   const queryClient = useQueryClient()
@@ -40,12 +41,17 @@ export function AcademicYearsPage() {
     {
       key: 'actions',
       header: '',
-      width: '60px',
+      width: '80px',
       render: (y) =>
         (isAdmin || can('academic_years.manage')) && (
-          <button className="icon-btn" onClick={() => setToDelete(y)}>
-            <Icon name="trash" width={14} height={14} className="text-danger" />
-          </button>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button className="icon-btn" onClick={() => setToEdit(y)}>
+              <Icon name="edit" width={14} height={14} />
+            </button>
+            <button className="icon-btn" onClick={() => setToDelete(y)}>
+              <Icon name="trash" width={14} height={14} className="text-danger" />
+            </button>
+          </div>
         ),
     },
   ]
@@ -74,6 +80,7 @@ export function AcademicYearsPage() {
       />
 
       {showCreate && <AcademicYearFormDrawer onClose={() => setShowCreate(false)} />}
+      {toEdit && <AcademicYearFormDrawer year={toEdit} onClose={() => setToEdit(null)} />}
 
       {toDelete && (
         <ConfirmDialog
@@ -89,19 +96,23 @@ export function AcademicYearsPage() {
   )
 }
 
-function AcademicYearFormDrawer({ onClose }: { onClose: () => void }) {
+function AcademicYearFormDrawer({ year, onClose }: { year?: AcademicYear; onClose: () => void }) {
   const { push } = useToast()
   const queryClient = useQueryClient()
-  const [name, setName] = useState('')
-  const [start, setStart] = useState('')
-  const [end, setEnd] = useState('')
+  const isEdit = Boolean(year)
+  const [name, setName] = useState(year?.name ?? '')
+  const [start, setStart] = useState(year?.start_date ?? '')
+  const [end, setEnd] = useState(year?.end_date ?? '')
   const [error, setError] = useState<string | null>(null)
 
   const mutation = useMutation({
-    mutationFn: () => AcademicYearsApi.create({ name, start_date: start, end_date: end }),
+    mutationFn: () =>
+      isEdit
+        ? AcademicYearsApi.update(year!.academic_year_id, { name, start_date: start, end_date: end })
+        : AcademicYearsApi.create({ name, start_date: start, end_date: end }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['academic-years'] })
-      push('تمت إضافة العام الدراسي', 'success')
+      push(isEdit ? 'تم تحديث العام الدراسي' : 'تمت إضافة العام الدراسي', 'success')
       onClose()
     },
     onError: (err) => setError(extractApiError(err).message),
@@ -109,7 +120,7 @@ function AcademicYearFormDrawer({ onClose }: { onClose: () => void }) {
 
   return (
     <Drawer
-      title="إضافة عام دراسي"
+      title={isEdit ? 'تعديل عام دراسي' : 'إضافة عام دراسي'}
       onClose={onClose}
       footer={
         <>

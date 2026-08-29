@@ -215,15 +215,38 @@ function SessionsTab() {
   const queryClient = useQueryClient()
   const [showAddDay, setShowAddDay] = useState(false)
   const [showAddSession, setShowAddSession] = useState(false)
+  const [editingDayId, setEditingDayId] = useState<number | null>(null)
+  const [editingSessionId, setEditingSessionId] = useState<number | null>(null)
 
   const daysQuery = useQuery({ queryKey: ['days'], queryFn: () => DaysApi.list() })
   const sessionsQuery = useQuery({ queryKey: ['sessions'], queryFn: () => SessionsApi.list({ page_size: 100 }) })
 
   const canManage = isAdmin || can('timetable.manage')
 
+  const updateDayMutation = useMutation({
+    mutationFn: (data: { id: number; day: WeekDay }) => DaysApi.update(data.id, data.day),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['days'] })
+      push('تم تحديث اليوم', 'success')
+      setEditingDayId(null)
+    },
+    onError: (err) => push(extractApiError(err).message, 'danger'),
+  })
+
   const removeDayMutation = useMutation({
     mutationFn: (id: number) => DaysApi.remove(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['days'] }),
+    onError: (err) => push(extractApiError(err).message, 'danger'),
+  })
+
+  const updateSessionMutation = useMutation({
+    mutationFn: (data: { id: number; day_id: number; start_time: string; end_time: string }) =>
+      SessionsApi.update(data.id, { day_id: data.day_id, start_time: data.start_time, end_time: data.end_time }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['sessions'] })
+      push('تم تحديث الحصة', 'success')
+      setEditingSessionId(null)
+    },
     onError: (err) => push(extractApiError(err).message, 'danger'),
   })
 
@@ -247,16 +270,40 @@ function SessionsTab() {
         </div>
         <div className="card__body">
           <ul className="stack-sm">
-            {(daysQuery.data ?? []).map((d) => (
-              <li key={d.day_id} className="flex-between" style={{ padding: '6px 0' }}>
-                <span>{weekdayLabel(d.day)}</span>
-                {canManage && (
-                  <button className="icon-btn" onClick={() => removeDayMutation.mutate(d.day_id)}>
-                    <Icon name="trash" width={14} height={14} className="text-danger" />
+            {(daysQuery.data ?? []).map((d) =>
+              editingDayId === d.day_id ? (
+                <li key={d.day_id} style={{ padding: '6px 0', display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <select
+                    className="input"
+                    defaultValue={d.day}
+                    onChange={(e) => updateDayMutation.mutate({ id: d.day_id, day: e.target.value as WeekDay })}
+                  >
+                    {WEEK_ORDER.map((w) => (
+                      <option key={w} value={w}>
+                        {weekdayLabel(w)}
+                      </option>
+                    ))}
+                  </select>
+                  <button className="btn btn--ghost btn--sm" onClick={() => setEditingDayId(null)}>
+                    إلغاء
                   </button>
-                )}
-              </li>
-            ))}
+                </li>
+              ) : (
+                <li key={d.day_id} className="flex-between" style={{ padding: '6px 0' }}>
+                  <span>{weekdayLabel(d.day)}</span>
+                  {canManage && (
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <button className="icon-btn" onClick={() => setEditingDayId(d.day_id)}>
+                        <Icon name="edit" width={14} height={14} />
+                      </button>
+                      <button className="icon-btn" onClick={() => removeDayMutation.mutate(d.day_id)}>
+                        <Icon name="trash" width={14} height={14} className="text-danger" />
+                      </button>
+                    </div>
+                  )}
+                </li>
+              ),
+            )}
             {daysQuery.data?.length === 0 && <p className="muted">لم تتم إضافة أيام بعد</p>}
           </ul>
         </div>
@@ -276,15 +323,32 @@ function SessionsTab() {
           <ul className="stack-sm">
             {(sessionsQuery.data?.items ?? []).map((s) => {
               const day = daysQuery.data?.find((d) => d.day_id === s.day_id)
+              if (editingSessionId === s.session_id) {
+                return (
+                  <SessionEditRow
+                    key={s.session_id}
+                    session={s}
+                    days={daysQuery.data ?? []}
+                    busy={updateSessionMutation.isPending}
+                    onSave={(data) => updateSessionMutation.mutate({ id: s.session_id, ...data })}
+                    onCancel={() => setEditingSessionId(null)}
+                  />
+                )
+              }
               return (
                 <li key={s.session_id} className="flex-between" style={{ padding: '6px 0' }}>
                   <span className="mono-num">
                     {day ? weekdayLabel(day.day) : ''} · {formatTime(s.start_time)}–{formatTime(s.end_time)}
                   </span>
                   {canManage && (
-                    <button className="icon-btn" onClick={() => removeSessionMutation.mutate(s.session_id)}>
-                      <Icon name="trash" width={14} height={14} className="text-danger" />
-                    </button>
+                    <div style={{ display: 'flex', gap: 4 }}>
+                      <button className="icon-btn" onClick={() => setEditingSessionId(s.session_id)}>
+                        <Icon name="edit" width={14} height={14} />
+                      </button>
+                      <button className="icon-btn" onClick={() => removeSessionMutation.mutate(s.session_id)}>
+                        <Icon name="trash" width={14} height={14} className="text-danger" />
+                      </button>
+                    </div>
                   )}
                 </li>
               )
@@ -297,6 +361,48 @@ function SessionsTab() {
       {showAddDay && <AddDayDrawer onClose={() => setShowAddDay(false)} />}
       {showAddSession && <AddSessionDrawer onClose={() => setShowAddSession(false)} days={daysQuery.data ?? []} />}
     </div>
+  )
+}
+
+function SessionEditRow({
+  session,
+  days,
+  busy,
+  onSave,
+  onCancel,
+}: {
+  session: { day_id: number; start_time: string; end_time: string }
+  days: { day_id: number; day: WeekDay }[]
+  busy: boolean
+  onSave: (data: { day_id: number; start_time: string; end_time: string }) => void
+  onCancel: () => void
+}) {
+  const [dayId, setDayId] = useState(session.day_id)
+  const [start, setStart] = useState(session.start_time.slice(0, 5))
+  const [end, setEnd] = useState(session.end_time.slice(0, 5))
+
+  return (
+    <li style={{ padding: '6px 0', display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+      <select className="input" value={dayId} onChange={(e) => setDayId(Number(e.target.value))}>
+        {days.map((d) => (
+          <option key={d.day_id} value={d.day_id}>
+            {weekdayLabel(d.day)}
+          </option>
+        ))}
+      </select>
+      <input className="input" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+      <input className="input" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+      <button
+        className="btn btn--primary btn--sm"
+        disabled={busy}
+        onClick={() => onSave({ day_id: dayId, start_time: start, end_time: end })}
+      >
+        حفظ
+      </button>
+      <button className="btn btn--ghost btn--sm" onClick={onCancel}>
+        إلغاء
+      </button>
+    </li>
   )
 }
 
