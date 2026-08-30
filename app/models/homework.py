@@ -11,6 +11,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     String,
+    UniqueConstraint,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -52,16 +53,27 @@ class Homework(Base):
 
 class StudentHomework(Base):
     __tablename__ = "student_homeworks"
+    __table_args__ = (
+        UniqueConstraint(
+            "homework_id",
+            "student_id",
+            name="uq_student_homeworks_homework_student",
+        ),
+    )
+
+    student_homework_id: Mapped[int] = mapped_column(BIGINT, primary_key=True, autoincrement=True)
 
     homework_id: Mapped[int] = mapped_column(
         BIGINT,
         ForeignKey("homework.homework_id", ondelete="RESTRICT"),
-        primary_key=True,
+        nullable=False,
+        index=True,
     )
     student_id: Mapped[int] = mapped_column(
         BIGINT,
         ForeignKey("students.student_id", ondelete="RESTRICT"),
-        primary_key=True,
+        nullable=False,
+        index=True,
     )
     is_completed: Mapped[bool] = mapped_column(
         nullable=False,

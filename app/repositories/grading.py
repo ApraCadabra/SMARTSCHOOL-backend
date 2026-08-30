@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -323,6 +323,7 @@ class GradingRepository:
         semester: int | None,
         subject_id: int | None,
         include_deleted: bool,
+        guardian_id: int | None,
     ) -> tuple[list[Exam], int]:
         filters = [] if include_deleted else [Exam.deleted_at.is_(None)]
         filters.extend([Grade.deleted_at.is_(None), Subject.deleted_at.is_(None)])
@@ -332,6 +333,21 @@ class GradingRepository:
             filters.append(Exam.semester == semester)
         if subject_id is not None:
             filters.append(Grade.subject_id == subject_id)
+        if guardian_id is not None:
+            filters.append(
+                exists(
+                    select(Enrollment.enrollment_id)
+                    .join(Enrollment.student)
+                    .join(Enrollment.class_)
+                    .where(
+                        Student.guardian_id == guardian_id,
+                        Student.deleted_at.is_(None),
+                        Class.deleted_at.is_(None),
+                        Class.academic_year_id == Exam.academic_year_id,
+                        Class.grade_level == Subject.grade_level,
+                    )
+                )
+            )
         statement = (
             select(Exam)
             .join(Exam.grade)
@@ -349,6 +365,29 @@ class GradingRepository:
             list((await self.session.scalars(statement)).all()),
             int((await self.session.scalar(count)) or 0),
         )
+
+    async def guardian_has_student_for_exam(
+        self,
+        *,
+        guardian_id: int,
+        academic_year_id: int,
+        grade_level: int,
+    ) -> bool:
+        return (
+            await self.session.scalar(
+                select(Enrollment.enrollment_id)
+                .join(Enrollment.student)
+                .join(Enrollment.class_)
+                .where(
+                    Student.guardian_id == guardian_id,
+                    Student.deleted_at.is_(None),
+                    Class.deleted_at.is_(None),
+                    Class.academic_year_id == academic_year_id,
+                    Class.grade_level == grade_level,
+                )
+                .limit(1)
+            )
+        ) is not None
 
     async def add_exam(self, exam: Exam) -> Exam:
         self.session.add(exam)

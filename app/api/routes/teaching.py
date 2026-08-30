@@ -269,16 +269,41 @@ async def delete_session(
 
 
 @router.get(
+    "/teachers/me/availability",
+    response_model=list[TeacherAvailability],
+    tags=["TeacherAvailability"],
+)
+async def get_my_teacher_availability(
+    principal: TimetableReadPrincipal,
+    service: TeachingServiceDependency,
+) -> list[TeacherAvailability]:
+    return await service.get_my_teacher_availability(principal)
+
+
+@router.put(
+    "/teachers/me/availability",
+    response_model=list[TeacherAvailability],
+    tags=["TeacherAvailability"],
+)
+async def replace_my_teacher_availability(
+    data: TeacherAvailabilityReplaceRequest,
+    principal: TimetableManagePrincipal,
+    service: TeachingServiceDependency,
+) -> list[TeacherAvailability]:
+    return await service.replace_my_teacher_availability(data, principal)
+
+
+@router.get(
     "/teachers/{teacher_id}/availability",
     response_model=list[TeacherAvailability],
     tags=["TeacherAvailability"],
 )
 async def get_teacher_availability(
-    _: TimetableReadPrincipal,
+    principal: TimetableReadPrincipal,
     service: TeachingServiceDependency,
     teacher_id: Annotated[int, Path(gt=0)],
 ) -> list[TeacherAvailability]:
-    return await service.get_teacher_availability(teacher_id)
+    return await service.get_teacher_availability(teacher_id, principal)
 
 
 @router.put(

@@ -28,6 +28,27 @@ Change `SMARTSCHOOL_SECRET_KEY` and the Postgres credentials in `.env` before
 using this anywhere beyond a local demo. See `frontend/README.md` for
 frontend-only local development (`npm run dev`) against this backend.
 
+### Demo data (development only)
+
+After creating the initial administrator, populate every database table with a
+large, linked demo dataset:
+
+```bash
+docker compose exec -T db sh -c \
+  'psql -v ON_ERROR_STOP=1 -v allow_demo_seed=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+  < scripts/seed_demo.sql
+```
+
+The script is non-destructive and safe to rerun. It creates 24 teachers, 120
+guardians, 360 students, 18 classes, subjects, schedules, attendance, homework,
+grades, exams, and operational history. All generated teacher and guardian
+accounts use `DemoPass123!`; for example,
+`teacher001@demo.smartschool.example.com`.
+Never run this known-password seed against a staging or production database.
+
+Attachment rows created by the SQL script are metadata placeholders because
+attachment bytes live in the private storage volume rather than PostgreSQL.
+
 ## Manual backend setup (without Docker)
 
 ### Requirements

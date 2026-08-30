@@ -218,6 +218,10 @@ def test_teacher_availability_replaces_atomically_and_enforces_self_scope(
     second_session_id = create_session(client, admin_headers, day_id, "08:45:00", "09:30:00")
     teacher_headers = login_headers(client, first_teacher_user)
 
+    own_empty = client.get("/api/v1/teachers/me/availability", headers=teacher_headers)
+    assert own_empty.status_code == 200, own_empty.text
+    assert own_empty.json() == []
+
     saved = client.put(
         f"/api/v1/teachers/{first_teacher_id}/availability",
         headers=teacher_headers,
@@ -225,6 +229,14 @@ def test_teacher_availability_replaces_atomically_and_enforces_self_scope(
     )
     assert saved.status_code == 200, saved.text
     assert {row["session_id"] for row in saved.json()} == {first_session_id, second_session_id}
+
+    own_saved = client.put(
+        "/api/v1/teachers/me/availability",
+        headers=teacher_headers,
+        json={"session_ids": [first_session_id]},
+    )
+    assert own_saved.status_code == 200, own_saved.text
+    assert [row["session_id"] for row in own_saved.json()] == [first_session_id]
 
     replacement = client.put(
         f"/api/v1/teachers/{first_teacher_id}/availability",
@@ -240,6 +252,12 @@ def test_teacher_availability_replaces_atomically_and_enforces_self_scope(
         json={"session_ids": [first_session_id]},
     )
     assert other_teacher.status_code == 403
+
+    other_teacher_availability = client.get(
+        f"/api/v1/teachers/{second_teacher_id}/availability",
+        headers=teacher_headers,
+    )
+    assert other_teacher_availability.status_code == 403
 
     unknown_session = client.put(
         f"/api/v1/teachers/{first_teacher_id}/availability",

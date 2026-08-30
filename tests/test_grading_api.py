@@ -34,7 +34,11 @@ ADMIN_PERMISSIONS = (
     "student_grades.manage",
     "exams.read",
     "exams.manage",
+    "attachments.read",
+    "attachments.manage",
 )
+
+PDF_BYTES = b"%PDF-1.7\nguardian restrictions"
 
 
 def seed_grading_context(client: TestClient, seed_account) -> dict[str, object]:
@@ -49,7 +53,7 @@ def seed_grading_context(client: TestClient, seed_account) -> dict[str, object]:
     guardian_user = seed_account(
         email="grading-guardian@example.com",
         role_name="Guardian",
-        permissions=("reports.read",),
+        permissions=("reports.read", "student_grades.read", "exams.read", "attachments.read"),
     )
     other_guardian_user = add_user_to_existing_role(
         "other-grading-guardian@example.com", "Guardian"
@@ -299,3 +303,121 @@ def test_exam_date_and_student_grade_restore_validation(client: TestClient, seed
     )
     assert restored.status_code == 409
     assert restored.json()["code"] == "STUDENT_GRADE_CONFLICT"
+
+
+def test_guardian_grade_and_exam_scope_excludes_attachments(
+    client: TestClient, seed_account
+) -> None:
+    context = seed_grading_context(client, seed_account)
+    grade_id = create_grade(client, context["admin_headers"], context["subject_id"])
+    related_exam = client.post(
+        "/api/v1/exams",
+        headers=context["admin_headers"],
+        json={
+            "grade_id": grade_id,
+            "academic_year_id": context["year_id"],
+            "semester": 1,
+            "date": "2026-10-10",
+        },
+    )
+    assert related_exam.status_code == 201, related_exam.text
+
+    unrelated_subject_id = create_subject(
+        client,
+        context["admin_headers"],
+        grade_level=8,
+        name="Science",
+    )
+    unrelated_grade_id = create_grade(client, context["admin_headers"], unrelated_subject_id)
+    unrelated_exam = client.post(
+        "/api/v1/exams",
+        headers=context["admin_headers"],
+        json={
+            "grade_id": unrelated_grade_id,
+            "academic_year_id": context["year_id"],
+            "semester": 1,
+            "date": "2026-10-11",
+        },
+    )
+    assert unrelated_exam.status_code == 201, unrelated_exam.text
+
+    own_grade = client.post(
+        "/api/v1/student-grades",
+        headers=context["admin_headers"],
+        json={
+            "grade_id": grade_id,
+            "student_id": context["student_id"],
+            "academic_year_id": context["year_id"],
+            "semester": 1,
+            "value": 42,
+        },
+    )
+    assert own_grade.status_code == 201, own_grade.text
+    other_grade = client.post(
+        "/api/v1/student-grades",
+        headers=context["admin_headers"],
+        json={
+            "grade_id": grade_id,
+            "student_id": context["other_student_id"],
+            "academic_year_id": context["year_id"],
+            "semester": 1,
+            "value": 38,
+        },
+    )
+    assert other_grade.status_code == 201, other_grade.text
+
+    own_grade_attachment = client.post(
+        "/api/v1/attachments",
+        headers=context["admin_headers"],
+        data={
+            "table_name": "student_grades",
+            "foreign_key_id": str(own_grade.json()["student_grade_id"]),
+        },
+        files={"file": ("grade.pdf", PDF_BYTES, "application/pdf")},
+    )
+    assert own_grade_attachment.status_code == 201, own_grade_attachment.text
+    exam_attachment = client.post(
+        "/api/v1/attachments",
+        headers=context["admin_headers"],
+        data={"table_name": "exams", "foreign_key_id": str(related_exam.json()["exam_id"])},
+        files={"file": ("exam.pdf", PDF_BYTES, "application/pdf")},
+    )
+    assert exam_attachment.status_code == 201, exam_attachment.text
+
+    guardian_grades = client.get("/api/v1/student-grades", headers=context["guardian_headers"])
+    assert guardian_grades.status_code == 200, guardian_grades.text
+    assert [row["student_grade_id"] for row in guardian_grades.json()["items"]] == [
+        own_grade.json()["student_grade_id"]
+    ]
+    assert (
+        client.get(
+            f"/api/v1/student-grades/{other_grade.json()['student_grade_id']}",
+            headers=context["guardian_headers"],
+        ).status_code
+        == 403
+    )
+
+    guardian_exams = client.get("/api/v1/exams", headers=context["guardian_headers"])
+    assert guardian_exams.status_code == 200, guardian_exams.text
+    assert [row["exam_id"] for row in guardian_exams.json()["items"]] == [
+        related_exam.json()["exam_id"]
+    ]
+    assert (
+        client.get(
+            f"/api/v1/exams/{unrelated_exam.json()['exam_id']}",
+            headers=context["guardian_headers"],
+        ).status_code
+        == 403
+    )
+
+    for attachment_id in (
+        own_grade_attachment.json()["attachment_id"],
+        exam_attachment.json()["attachment_id"],
+    ):
+        assert (
+            client.get(
+                f"/api/v1/attachments/{attachment_id}/content",
+                headers=context["guardian_headers"],
+            ).status_code
+            == 403
+        )

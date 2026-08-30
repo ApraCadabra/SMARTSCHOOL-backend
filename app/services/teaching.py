@@ -468,11 +468,32 @@ class TeachingService:
         await self.teaching.delete_session(session)
         await self._audit("SESSION_DELETED", actor, "sessions", session_id)
 
-    async def get_teacher_availability(self, teacher_id: int) -> list[TeacherAvailability]:
+    async def get_teacher_availability(
+        self,
+        teacher_id: int,
+        actor: Principal,
+    ) -> list[TeacherAvailability]:
         teacher = await self.people.get_teacher(teacher_id)
         if teacher is None:
             raise NotFoundError("Teacher not found", code="TEACHER_NOT_FOUND")
+        await self._authorize_availability_read(actor, teacher.teacher_id)
         return await self.teaching.list_teacher_availability(teacher.teacher_id)
+
+    async def get_my_teacher_availability(self, actor: Principal) -> list[TeacherAvailability]:
+        teacher = await self.people.get_teacher_by_user(actor.user.user_id)
+        if teacher is None:
+            raise ForbiddenError("Only teachers may access their availability")
+        return await self.teaching.list_teacher_availability(teacher.teacher_id)
+
+    async def replace_my_teacher_availability(
+        self,
+        data: TeacherAvailabilityReplaceRequest,
+        actor: Principal,
+    ) -> list[TeacherAvailability]:
+        teacher = await self.people.get_teacher_by_user(actor.user.user_id)
+        if teacher is None:
+            raise ForbiddenError("Only teachers may update their availability")
+        return await self.replace_teacher_availability(teacher.teacher_id, data, actor)
 
     async def replace_teacher_availability(
         self,
@@ -587,6 +608,13 @@ class TeachingService:
         actor_teacher = await self.people.get_teacher_by_user(actor.user.user_id)
         if actor_teacher is not None and actor_teacher.teacher_id != teacher_id:
             raise ForbiddenError("Teachers may update only their own availability")
+
+    async def _authorize_availability_read(self, actor: Principal, teacher_id: int) -> None:
+        if actor.user.role.name == "Admin":
+            return
+        actor_teacher = await self.people.get_teacher_by_user(actor.user.user_id)
+        if actor_teacher is None or actor_teacher.teacher_id != teacher_id:
+            raise ForbiddenError("Teachers may view only their own availability")
 
     @staticmethod
     def _require_admin_for_deleted(actor: Principal, include_deleted: bool) -> None:

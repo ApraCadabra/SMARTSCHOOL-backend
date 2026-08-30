@@ -126,23 +126,62 @@ class HomeworkRepository:
         )
         await self.session.flush()
 
-    async def list_student_homeworks(self, homework: Homework) -> list[StudentHomework]:
-        return list(
+    async def list_student_homeworks(
+        self,
+        homework: Homework,
+        *,
+        offset: int,
+        limit: int,
+    ) -> tuple[list[StudentHomework], int]:
+        filters = (
+            StudentHomework.homework_id == homework.homework_id,
+            Enrollment.class_id == homework.class_subject.class_id,
+            Student.deleted_at.is_(None),
+        )
+        rows = list(
             (
                 await self.session.scalars(
                     select(StudentHomework)
                     .join(StudentHomework.student)
                     .join(Student.enrollments)
-                    .where(
-                        StudentHomework.homework_id == homework.homework_id,
-                        Enrollment.class_id == homework.class_subject.class_id,
-                        Student.deleted_at.is_(None),
-                    )
+                    .where(*filters)
                     .options(selectinload(StudentHomework.student))
                     .order_by(StudentHomework.student_id)
+                    .offset(offset)
+                    .limit(limit)
                 )
             ).all()
         )
+        total = int(
+            (
+                await self.session.scalar(
+                    select(func.count(StudentHomework.student_homework_id))
+                    .join(StudentHomework.student)
+                    .join(Student.enrollments)
+                    .where(*filters)
+                )
+            )
+            or 0
+        )
+        return rows, total
+
+    async def get_student_homework_by_id(
+        self,
+        student_homework_id: int,
+        *,
+        for_update: bool = False,
+    ) -> StudentHomework | None:
+        statement = (
+            select(StudentHomework)
+            .where(StudentHomework.student_homework_id == student_homework_id)
+            .options(
+                selectinload(StudentHomework.student),
+                selectinload(StudentHomework.homework).options(*self._homework_options()),
+            )
+        )
+        if for_update:
+            statement = statement.with_for_update()
+        return await self.session.scalar(statement)
 
     async def get_student_homework(
         self,
