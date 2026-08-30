@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { extractApiError } from '@/api/client'
@@ -213,28 +213,29 @@ function GridTab() {
                       return (
                         <td key={d.day_id}>
                           {entries.length === 0 && !canManage && <span className="muted">—</span>}
-                          {entries.map((e) => (
-                            <div
-                              key={e.timetable_id}
-                              className="badge badge--info"
-                              style={{ marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}
-                            >
-                              <span>{classSubjectLabel(e.class_subject_id)}</span>
-                              {canManage && (
-                                <span style={{ display: 'flex', gap: 2 }}>
-                                  <button className="icon-btn" style={{ padding: 1 }} onClick={() => setToEdit(e)}>
-                                    <Icon name="edit" width={11} height={11} />
-                                  </button>
-                                  <button className="icon-btn" style={{ padding: 1 }} onClick={() => setToRemove(e)}>
-                                    <Icon name="trash" width={11} height={11} className="text-danger" />
-                                  </button>
-                                </span>
-                              )}
-                            </div>
-                          ))}
+                          {entries.map((e) =>
+                            canManage ? (
+                              <EntryBadge
+                                key={e.timetable_id}
+                                label={classSubjectLabel(e.class_subject_id)}
+                                onEdit={() => setToEdit(e)}
+                                onRemove={() => setToRemove(e)}
+                              />
+                            ) : (
+                              <div key={e.timetable_id} className="badge badge--info" style={{ marginBottom: 4 }}>
+                                {classSubjectLabel(e.class_subject_id)}
+                              </div>
+                            ),
+                          )}
                           {canManage && session && (
-                            <button className="icon-btn" title="إضافة حصة هنا" onClick={() => setToAdd(session)}>
-                              <Icon name="plus" width={12} height={12} />
+                            <button
+                              className="btn btn--ghost btn--sm"
+                              title="إضافة حصة هنا"
+                              style={{ width: '100%', justifyContent: 'center', padding: '4px 6px' }}
+                              onClick={() => setToAdd(session)}
+                            >
+                              <Icon name="plus" width={13} height={13} />
+                              إضافة
                             </button>
                           )}
                         </td>
@@ -282,6 +283,73 @@ function GridTab() {
   )
 }
 
+// A scheduled lesson, shown as one badge. The whole badge is the click target
+// (not two icons squeezed inside it) and opens a small menu with clearly
+// labeled "تعديل"/"حذف" actions — replaces an earlier version that packed two
+// 13px icon buttons a couple of pixels apart, which was too easy to mis-click.
+function EntryBadge({ label, onEdit, onRemove }: { label: string; onEdit: () => void; onRemove: () => void }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    function onClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onClick)
+    return () => document.removeEventListener('mousedown', onClick)
+  }, [open])
+
+  return (
+    <div ref={ref} style={{ position: 'relative', marginBottom: 4 }}>
+      <button
+        className="badge badge--info"
+        style={{ border: 'none', cursor: 'pointer', width: '100%', justifyContent: 'space-between' }}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {label}
+        <Icon name="chevron-down" width={11} height={11} style={{ flexShrink: 0 }} />
+      </button>
+
+      {open && (
+        <div
+          className="card"
+          style={{ position: 'absolute', top: '100%', insetInlineStart: 0, width: 150, zIndex: 30, boxShadow: 'var(--shadow-md)' }}
+        >
+          <ul style={{ padding: 6 }}>
+            <li>
+              <button
+                className="btn btn--ghost btn--sm"
+                style={{ width: '100%', justifyContent: 'flex-start' }}
+                onClick={() => {
+                  setOpen(false)
+                  onEdit()
+                }}
+              >
+                <Icon name="edit" width={14} height={14} />
+                تعديل
+              </button>
+            </li>
+            <li>
+              <button
+                className="btn btn--ghost btn--sm"
+                style={{ width: '100%', justifyContent: 'flex-start', color: 'var(--danger)' }}
+                onClick={() => {
+                  setOpen(false)
+                  onRemove()
+                }}
+              >
+                <Icon name="trash" width={14} height={14} />
+                حذف
+              </button>
+            </li>
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function TimetableEntryDrawer({
   entry,
   session,
@@ -306,11 +374,14 @@ function TimetableEntryDrawer({
   const [sessionId, setSessionId] = useState<number | ''>(session?.session_id ?? '')
   const [error, setError] = useState<string | null>(null)
 
-  const sessionLabel = (s: Session) => {
-    const day = days.find((d) => d.day_id === s.day_id)
-    return `${day ? weekdayLabel(day.day) : ''} · ${formatTime(s.start_time)}–${formatTime(s.end_time)}`
-  }
-  const sortedSessions = [...sessions].sort((a, b) => a.session_id - b.session_id)
+  const sessionTime = (s: Session) => `${formatTime(s.start_time)}–${formatTime(s.end_time)}`
+  const sortedDays = [...days].sort((a, b) => WEEK_ORDER.indexOf(a.day) - WEEK_ORDER.indexOf(b.day))
+  const sessionsByDay = sortedDays.map((d) => ({
+    day: d,
+    sessions: sessions
+      .filter((s) => s.day_id === d.day_id)
+      .sort((a, b) => a.start_time.localeCompare(b.start_time)),
+  }))
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -350,11 +421,18 @@ function TimetableEntryDrawer({
       <Field label="الموعد" hint={isEdit ? 'يمكن نقل الحصة إلى يوم أو وقت آخر' : undefined}>
         <select className="input" value={sessionId} onChange={(e) => setSessionId(Number(e.target.value))}>
           <option value="">اختر الموعد</option>
-          {sortedSessions.map((s) => (
-            <option key={s.session_id} value={s.session_id}>
-              {sessionLabel(s)}
-            </option>
-          ))}
+          {sessionsByDay.map(
+            ({ day, sessions: daySessions }) =>
+              daySessions.length > 0 && (
+                <optgroup key={day.day_id} label={weekdayLabel(day.day)}>
+                  {daySessions.map((s) => (
+                    <option key={s.session_id} value={s.session_id}>
+                      {sessionTime(s)}
+                    </option>
+                  ))}
+                </optgroup>
+              ),
+          )}
         </select>
       </Field>
     </Drawer>
