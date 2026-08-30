@@ -18,7 +18,6 @@ import { HomeworkPage } from '@/pages/homework/HomeworkPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { GuardiansPage } from '@/pages/people/GuardiansPage'
-import { TeacherDetailPage } from '@/pages/people/TeacherDetailPage'
 import { TeachersPage } from '@/pages/people/TeachersPage'
 import { StudentDetailPage } from '@/pages/students/StudentDetailPage'
 import { StudentsListPage } from '@/pages/students/StudentsListPage'
@@ -70,7 +69,6 @@ export default function App() {
 
           <Route element={<RequirePermission permission="teachers.read" />}>
             <Route path="teachers" element={<TeachersPage />} />
-            <Route path="teachers/:teacherId" element={<TeacherDetailPage />} />
           </Route>
 
           <Route element={<RequirePermission permission="guardians.read" />}>

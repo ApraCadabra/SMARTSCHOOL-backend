@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
 
 import { extractApiError } from '@/api/client'
 import { TeachersApi } from '@/api/endpoints'
@@ -17,7 +16,6 @@ import { loadUserOptions } from '@/lib/pickers'
 
 export function TeachersPage() {
   const { can, isAdmin } = useAuth()
-  const navigate = useNavigate()
   const [showCreate, setShowCreate] = useState(false)
   const query = useQuery({ queryKey: ['teachers'], queryFn: () => TeachersApi.list({ page_size: 100 }) })
 
@@ -25,24 +23,13 @@ export function TeachersPage() {
     { key: 'name', header: 'الاسم', render: (t) => <strong>{t.user?.name ?? `#${t.teacher_id}`}</strong> },
     { key: 'email', header: 'البريد الإلكتروني', render: (t) => t.user?.email ?? '—' },
     { key: 'phone', header: 'الهاتف', render: (t) => <span className="mono-num">{t.user?.phone_number ?? '—'}</span> },
-    {
-      key: 'availability',
-      header: '',
-      width: '140px',
-      render: () => (
-        <span className="btn btn--ghost btn--sm">
-          <Icon name="clock" width={14} height={14} />
-          أوقات التوفّر
-        </span>
-      ),
-    },
   ]
 
   return (
     <div>
       <PageHeader
         title="المعلمون"
-        subtitle="ربط حسابات المستخدمين بملفات المعلمين، وتحديد أوقات توفّرهم للتدريس"
+        subtitle="ربط حسابات المستخدمين بملفات المعلمين"
         actions={
           (isAdmin || can('teachers.manage')) && (
             <button className="btn btn--primary" onClick={() => setShowCreate(true)}>
@@ -53,15 +40,7 @@ export function TeachersPage() {
         }
       />
 
-      <DataTable
-        columns={columns}
-        rows={query.data?.items ?? []}
-        rowKey={(t) => t.teacher_id}
-        isLoading={query.isLoading}
-        emptyTitle="لا يوجد معلمون مسجّلون بعد"
-        emptyHint="أضف مستخدماً بدور المعلم من صفحة المستخدمين أولاً"
-        onRowClick={(t) => navigate(`/teachers/${t.teacher_id}`)}
-      />
+      <DataTable columns={columns} rows={query.data?.items ?? []} rowKey={(t) => t.teacher_id} isLoading={query.isLoading} emptyTitle="لا يوجد معلمون مسجّلون بعد" emptyHint="أضف مستخدماً بدور المعلم من صفحة المستخدمين أولاً" />
 
       {showCreate && <TeacherFormDrawer onClose={() => setShowCreate(false)} />}
     </div>
