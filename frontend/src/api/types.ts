@@ -246,6 +246,23 @@ export interface TimetableGenerationResult {
   conflicts: string[]
 }
 
+export interface TimetableConflict {
+  session_id: number
+  conflict_type:
+    | 'CLASS_SESSION_CONFLICT'
+    | 'TEACHER_SESSION_CONFLICT'
+    | 'TEACHER_UNAVAILABLE'
+    | 'DUPLICATE_CLASS_SUBJECT_SESSION'
+  class_subject_ids: number[]
+  teacher_ids: number[]
+}
+
+export interface TimetableCommitResult {
+  valid: boolean
+  entries: TimetableEntry[]
+  conflicts: TimetableConflict[]
+}
+
 export interface TeacherAvailability {
   teacher_id: number
   session_id: number

@@ -38,6 +38,15 @@ class TimetableRepository:
             statement = statement.with_for_update()
         return await self.session.scalar(statement)
 
+    async def list_timetable_for_update(self) -> list[Timetable]:
+        statement = (
+            select(Timetable)
+            .options(*self._entry_options())
+            .order_by(Timetable.timetable_id)
+            .with_for_update()
+        )
+        return list((await self.session.scalars(statement)).all())
+
     async def list_timetable(
         self,
         *,
@@ -135,7 +144,7 @@ class TimetableRepository:
         session_id: int,
         class_id: int,
         teacher_id: int,
-        exclude_timetable_id: int | None = None,
+        exclude_timetable_ids: set[int] | None = None,
     ) -> bool:
         statement = (
             select(Timetable.timetable_id)
@@ -146,8 +155,8 @@ class TimetableRepository:
             )
             .limit(1)
         )
-        if exclude_timetable_id is not None:
-            statement = statement.where(Timetable.timetable_id != exclude_timetable_id)
+        if exclude_timetable_ids:
+            statement = statement.where(Timetable.timetable_id.not_in(exclude_timetable_ids))
         return await self.session.scalar(statement) is not None
 
     async def teacher_is_available(self, teacher_id: int, session_id: int) -> bool:

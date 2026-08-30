@@ -2,7 +2,6 @@
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from datetime import date
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,6 +17,9 @@ from app.repositories.timetable import TimetableRepository
 from app.schemas.page import PagedTimetables
 from app.schemas.timetable import (
     Timetable,
+    TimetableCommitRequest,
+    TimetableCommitResult,
+    TimetableConflict,
     TimetableCreateRequest,
     TimetableGenerateRequest,
     TimetableGenerationResult,
@@ -139,23 +141,58 @@ class TimetableService:
         await self.timetable.delete_timetable(entry)
         await self._audit("TIMETABLE_DELETED", actor, timetable_id)
 
+    async def commit_timetable_draft(
+        self, data: TimetableCommitRequest, actor: Principal
+    ) -> TimetableCommitResult:
+        entries = await self.timetable.list_timetable_for_update()
+        entries_by_id = {entry.timetable_id: entry for entry in entries}
+        requested_sessions = {entry.timetable_id: entry.session_id for entry in data.entries}
+        if any(timetable_id not in entries_by_id for timetable_id in requested_sessions):
+            raise NotFoundError("Timetable entry not found", code="TIMETABLE_NOT_FOUND")
+
+        sessions: dict[int, Session] = {}
+        for entry in entries:
+            if not await self._entry_references_active(entry):
+                raise NotFoundError("Timetable entry not found", code="TIMETABLE_NOT_FOUND")
+            next_session_id = requested_sessions.get(entry.timetable_id, entry.session_id)
+            if next_session_id not in sessions:
+                session = await self.teaching.get_session(next_session_id, for_update=True)
+                if session is None:
+                    raise NotFoundError("Session not found", code="SESSION_NOT_FOUND")
+                sessions[next_session_id] = session
+
+        conflicts = await self._draft_conflicts(entries, requested_sessions)
+        if conflicts:
+            return TimetableCommitResult(valid=False, entries=[], conflicts=conflicts)
+
+        for timetable_id, session_id in requested_sessions.items():
+            entries_by_id[timetable_id].session_id = session_id
+        try:
+            await self.session.flush()
+        except IntegrityError as exc:
+            raise ConflictError(
+                "Timetable changes conflict with the current timetable",
+                code="TIMETABLE_CONFLICT",
+            ) from exc
+        await self._audit(
+            "TIMETABLE_DRAFT_COMMITTED",
+            actor,
+            None,
+            {"entry_count": len(requested_sessions)},
+        )
+        return TimetableCommitResult(
+            valid=True,
+            entries=[entries_by_id[timetable_id] for timetable_id in requested_sessions],
+            conflicts=[],
+        )
+
     async def generate_timetable(
         self, data: TimetableGenerateRequest, actor: Principal
     ) -> TimetableGenerationResult:
-        academic_year_id = data.academic_year_id
-        if academic_year_id is None:
-            academic_year = await self.academic.get_current_academic_year(date.today())
-            if len(academic_year) != 1:
-                if not academic_year:
-                    raise NotFoundError(
-                        "No current academic year", code="CURRENT_ACADEMIC_YEAR_NOT_FOUND"
-                    )
-                raise ConflictError(
-                    "Current academic year is ambiguous", code="ACADEMIC_YEAR_OVERLAP"
-                )
-            academic_year_id = academic_year[0].academic_year_id
-        elif await self.academic.get_academic_year(academic_year_id) is None:
-            raise NotFoundError("Academic year not found", code="ACADEMIC_YEAR_NOT_FOUND")
+        academic_year = await self.academic.get_latest_academic_year()
+        if academic_year is None:
+            raise NotFoundError("No academic year found", code="CURRENT_ACADEMIC_YEAR_NOT_FOUND")
+        academic_year_id = academic_year.academic_year_id
 
         class_subjects = await self.timetable.list_active_class_subjects_for_year(academic_year_id)
         sessions = await self.timetable.list_sessions_for_generation()
@@ -220,6 +257,7 @@ class TimetableService:
         class_subject: ClassSubject,
         *,
         exclude_timetable_id: int | None = None,
+        exclude_timetable_ids: set[int] | None = None,
     ) -> None:
         if not await self.timetable.teacher_is_available(
             class_subject.teacher_id, session.session_id
@@ -228,16 +266,73 @@ class TimetableService:
                 "Teacher is not available for the selected session",
                 code="TEACHER_UNAVAILABLE",
             )
+        excluded_ids = set(exclude_timetable_ids or ())
+        if exclude_timetable_id is not None:
+            excluded_ids.add(exclude_timetable_id)
         if await self.timetable.entry_has_conflict(
             session_id=session.session_id,
             class_id=class_subject.class_id,
             teacher_id=class_subject.teacher_id,
-            exclude_timetable_id=exclude_timetable_id,
+            exclude_timetable_ids=excluded_ids,
         ):
             raise ConflictError(
                 "The class or teacher is already scheduled in the selected session",
                 code="TIMETABLE_SLOT_CONFLICT",
             )
+
+    async def _draft_conflicts(
+        self,
+        entries: list[TimetableEntry],
+        requested_sessions: dict[int, int],
+    ) -> list[TimetableConflict]:
+        """Return every conflict in a proposed draft without modifying the database."""
+        by_class_session: dict[tuple[int, int], list[TimetableEntry]] = defaultdict(list)
+        by_teacher_session: dict[tuple[int, int], list[TimetableEntry]] = defaultdict(list)
+        by_subject_session: dict[tuple[int, int], list[TimetableEntry]] = defaultdict(list)
+
+        for entry in entries:
+            session_id = requested_sessions.get(entry.timetable_id, entry.session_id)
+            class_subject = entry.class_subject
+            by_class_session[(session_id, class_subject.class_id)].append(entry)
+            by_teacher_session[(session_id, class_subject.teacher_id)].append(entry)
+            by_subject_session[(session_id, class_subject.class_subject_id)].append(entry)
+
+        def conflict(
+            session_id: int, conflict_type: str, conflicting_entries: list[TimetableEntry]
+        ) -> TimetableConflict:
+            return TimetableConflict(
+                session_id=session_id,
+                conflict_type=conflict_type,
+                class_subject_ids=sorted(
+                    {entry.class_subject_id for entry in conflicting_entries}
+                ),
+                teacher_ids=sorted(
+                    {entry.class_subject.teacher_id for entry in conflicting_entries}
+                ),
+            )
+
+        conflicts: list[TimetableConflict] = []
+        for (session_id, _), conflicting_entries in by_class_session.items():
+            if len(conflicting_entries) > 1:
+                conflicts.append(
+                    conflict(session_id, "CLASS_SESSION_CONFLICT", conflicting_entries)
+                )
+        for (session_id, _), conflicting_entries in by_teacher_session.items():
+            if len(conflicting_entries) > 1:
+                conflicts.append(
+                    conflict(session_id, "TEACHER_SESSION_CONFLICT", conflicting_entries)
+                )
+        for (session_id, _), conflicting_entries in by_subject_session.items():
+            if len(conflicting_entries) > 1:
+                conflicts.append(
+                    conflict(session_id, "DUPLICATE_CLASS_SUBJECT_SESSION", conflicting_entries)
+                )
+        for (session_id, teacher_id), conflicting_entries in by_teacher_session.items():
+            if not await self.timetable.teacher_is_available(teacher_id, session_id):
+                conflicts.append(
+                    conflict(session_id, "TEACHER_UNAVAILABLE", conflicting_entries)
+                )
+        return conflicts
 
     async def _class_subject_references_active(self, class_subject: ClassSubject) -> bool:
         return (

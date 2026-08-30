@@ -31,6 +31,7 @@ export type IconName =
   | 'key'
   | 'calendar'
   | 'more'
+  | 'menu'
   | 'restore'
   | 'file'
   | 'check-circle'
@@ -71,6 +72,7 @@ const paths: Record<IconName, string> = {
   key: 'M15.5 8.5a4 4 0 1 0-4 4h-.1L3 21l2 2 1.5-1.5L5 20l1.5-1.5M13 10l3 3',
   calendar: 'M4 5h16v15H4V5Zm0 5h16M8 3v4M16 3v4',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
+  menu: 'M4 7h16M4 12h16M4 17h16',
   restore: 'M4 4v6h6M4.5 10a8 8 0 1 1 2.5 6.9',
   file: 'M7 3h7l4 4v14H7V3Zm7 0v4h4',
   'check-circle': 'M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9Zm-13 0 3 3 5-6',

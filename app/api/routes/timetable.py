@@ -10,6 +10,8 @@ from app.schemas.error import COMMON_ERROR_RESPONSES
 from app.schemas.page import PagedTimetables
 from app.schemas.timetable import (
     Timetable,
+    TimetableCommitRequest,
+    TimetableCommitResult,
     TimetableCreateRequest,
     TimetableGenerateRequest,
     TimetableGenerationResult,
@@ -54,6 +56,15 @@ async def create_timetable(
     service: TimetableServiceDependency,
 ) -> Timetable:
     return await service.create_timetable(data, principal)
+
+
+@router.put("/timetable/commit", response_model=TimetableCommitResult, tags=["Timetable"])
+async def commit_timetable_draft(
+    data: TimetableCommitRequest,
+    principal: TimetableManagePrincipal,
+    service: TimetableServiceDependency,
+) -> TimetableCommitResult:
+    return await service.commit_timetable_draft(data, principal)
 
 
 @router.post("/timetable/generate", response_model=TimetableGenerationResult, tags=["Timetable"])

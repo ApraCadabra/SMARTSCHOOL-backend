@@ -6,12 +6,12 @@ import { useLocale } from '@/i18n/LocaleContext'
 
 import { NAV_GROUPS } from './nav'
 
-export function Sidebar() {
+export function Sidebar({ open = false, onClose }: { open?: boolean; onClose?: () => void }) {
   const { can } = useAuth()
   const { t } = useLocale()
 
   return (
-    <aside className="sidebar">
+    <aside className={`sidebar${open ? ' is-open' : ''}`} aria-label={t('القائمة الرئيسية')}>
       <div className="sidebar__brand">
         <div className="sidebar__brand-mark">ر</div>
         <div className="sidebar__brand-text">
@@ -34,6 +34,7 @@ export function Sidebar() {
                       to={item.to}
                       end={item.to === '/'}
                       className={({ isActive }) => `sidebar__link${isActive ? ' active' : ''}`}
+                      onClick={onClose}
                     >
                       <Icon name={item.icon} />
                       {t(item.label)}

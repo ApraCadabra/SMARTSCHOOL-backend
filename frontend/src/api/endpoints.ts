@@ -33,6 +33,7 @@ import type {
   Teacher,
   TeacherAvailability,
   TimetableEntry,
+  TimetableCommitResult,
   TimetableGenerationResult,
   User,
   WeekDay,
@@ -324,8 +325,10 @@ export const TimetableApi = {
     api.get<Paged<TimetableEntry>>('/timetable', { params }).then((r) => r.data),
   create: (data: { session_id: number; class_subject_id: number }) =>
     api.post<TimetableEntry>('/timetable', data).then((r) => r.data),
+  commit: (data: { entries: { timetable_id: number; session_id: number }[] }) =>
+    api.put<TimetableCommitResult>('/timetable/commit', data).then((r) => r.data),
   remove: (id: number) => api.delete(`/timetable/${id}`),
-  generate: (data: { academic_year_id?: number; commit?: boolean }) =>
+  generate: (data: { commit?: boolean }) =>
     api.post<TimetableGenerationResult>('/timetable/generate', data).then((r) => r.data),
 }
 
