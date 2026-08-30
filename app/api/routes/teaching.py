@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Response, status
 
-from app.dependencies.auth import require_admin, require_permission
+from app.dependencies.auth import require_permission
 from app.dependencies.services import get_teaching_service
 from app.schemas.classSubject import (
     ClassSubject,
@@ -30,13 +30,7 @@ SubjectsManagePrincipal = Annotated[Principal, Depends(require_permission("subje
 ClassesReadPrincipal = Annotated[Principal, Depends(require_permission("classes.read"))]
 ClassesManagePrincipal = Annotated[Principal, Depends(require_permission("classes.manage"))]
 TimetableReadPrincipal = Annotated[Principal, Depends(require_permission("timetable.read"))]
-# Days/sessions are the timetable's structure — same admin-only rule as the
-# timetable entries themselves in app/api/routes/timetable.py.
-TimetableManagePrincipal = Annotated[Principal, Depends(require_admin)]
-# Availability is separate from the timetable itself: a teacher may still
-# report their own availability (the service enforces the self-only scope),
-# so this stays permission-based rather than admin-only.
-AvailabilityManagePrincipal = Annotated[Principal, Depends(require_permission("timetable.manage"))]
+TimetableManagePrincipal = Annotated[Principal, Depends(require_permission("timetable.manage"))]
 
 
 @router.get("/subjects", response_model=PagedSubjects, tags=["Subjects"])
@@ -294,7 +288,7 @@ async def get_teacher_availability(
 )
 async def replace_teacher_availability(
     data: TeacherAvailabilityReplaceRequest,
-    principal: AvailabilityManagePrincipal,
+    principal: TimetableManagePrincipal,
     service: TeachingServiceDependency,
     teacher_id: Annotated[int, Path(gt=0)],
 ) -> list[TeacherAvailability]:
