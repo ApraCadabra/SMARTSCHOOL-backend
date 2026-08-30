@@ -28,6 +28,7 @@ class Principal:
     user: User
     auth_session: AuthSession
     permissions: frozenset[str]
+    role_name: str
 
 
 def normalize_email(email: str) -> str:
@@ -167,6 +168,7 @@ class AuthService:
             user=auth_session.user,
             auth_session=auth_session,
             permissions=permissions,
+            role_name=auth_session.user.role.name,
         )
 
     async def logout(self, principal: Principal) -> None:

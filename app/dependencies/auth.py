@@ -58,6 +58,21 @@ def require_permission(permission_name: str) -> PermissionDependency:
     return permission_dependency
 
 
+async def require_admin(principal: CurrentPrincipal) -> Principal:
+    """Require the System Admin role specifically, independent of the permission
+    matrix. Used where a business rule restricts an action to administrators
+    regardless of what any role's granted permissions say — e.g. changes to the
+    school-wide timetable, which every other role's permissions must never be
+    able to unlock by being granted "timetable.manage" through the Roles page.
+    """
+    if principal.role_name != "Admin":
+        raise ForbiddenError(
+            "This action is restricted to system administrators",
+            code="ADMIN_ONLY",
+        )
+    return principal
+
+
 async def get_current_subject(principal: CurrentPrincipal) -> str:
     """Backward-compatible subject helper for existing callers."""
     return str(principal.user.user_id)
