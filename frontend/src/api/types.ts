@@ -173,6 +173,7 @@ export interface Homework {
 }
 
 export interface StudentHomework {
+  student_homework_id: number
   homework_id: number
   student_id: number
   is_completed: boolean
@@ -255,6 +256,7 @@ export interface TeacherAvailability {
 export type AttachmentTableName =
   | 'students'
   | 'homeworks'
+  | 'student_homeworks'
   | 'exams'
   | 'student_grades'
   | 'attendance_exceptions'

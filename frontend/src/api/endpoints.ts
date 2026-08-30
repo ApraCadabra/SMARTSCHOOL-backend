@@ -94,9 +94,14 @@ export const TeachersApi = {
   create: (user_id: number) => api.post<Teacher>('/teachers', { user_id }).then((r) => r.data),
   remove: (id: number) => api.delete(`/teachers/${id}`),
   restore: (id: number) => api.post<Teacher>(`/teachers/${id}/restore`).then((r) => r.data),
-  availability: (id: number) => api.get<TeacherAvailability[]>(`/teachers/${id}/availability`).then((r) => r.data),
+  availability: (id: number, day_id?: number) =>
+    api.get<TeacherAvailability[]>(`/teachers/${id}/availability`, { params: day_id === undefined ? undefined : { day_id } }).then((r) => r.data),
   replaceAvailability: (id: number, session_ids: number[]) =>
     api.put<TeacherAvailability[]>(`/teachers/${id}/availability`, { session_ids }).then((r) => r.data),
+  myAvailability: (day_id?: number) =>
+    api.get<TeacherAvailability[]>('/teachers/me/availability', { params: day_id === undefined ? undefined : { day_id } }).then((r) => r.data),
+  replaceMyAvailability: (session_ids: number[]) =>
+    api.put<TeacherAvailability[]>('/teachers/me/availability', { session_ids }).then((r) => r.data),
 }
 
 export const GuardiansApi = {
@@ -240,7 +245,8 @@ export const HomeworkApi = {
     api.patch<Homework>(`/homework/${id}`, data).then((r) => r.data),
   remove: (id: number) => api.delete(`/homework/${id}`),
   restore: (id: number) => api.post<Homework>(`/homework/${id}/restore`).then((r) => r.data),
-  students: (id: number) => api.get<StudentHomework[]>(`/homework/${id}/students`).then((r) => r.data),
+  students: (id: number, params: ListParams = {}) =>
+    api.get<Paged<StudentHomework>>(`/homework/${id}/students`, { params }).then((r) => r.data),
 }
 
 export const StudentHomeworkApi = {
@@ -328,10 +334,23 @@ export const TimetableApi = {
 // ---------- Attachments ----------
 
 export const AttachmentsApi = {
-  list: (table_name: AttachmentTableName, foreign_key_id: number) =>
-    api
-      .get<Paged<Attachment>>('/attachments', { params: { table_name, foreign_key_id, page_size: 100 } })
-      .then((r) => r.data.items),
+  list: async (table_name: AttachmentTableName, foreign_key_id?: number) => {
+    const first = await api
+      .get<Paged<Attachment>>('/attachments', {
+        params: { table_name, foreign_key_id, page: 1, page_size: 200 },
+      })
+      .then((r) => r.data)
+    const items = [...first.items]
+    for (let page = 2; page <= first.meta.total_pages; page++) {
+      const next = await api
+        .get<Paged<Attachment>>('/attachments', {
+          params: { table_name, foreign_key_id, page, page_size: 200 },
+        })
+        .then((r) => r.data)
+      items.push(...next.items)
+    }
+    return items
+  },
   upload: (table_name: AttachmentTableName, foreign_key_id: number, file: File) => {
     const form = new FormData()
     form.append('table_name', table_name)

@@ -1,34 +1,21 @@
-const dateFormatter = new Intl.DateTimeFormat('ar-EG-u-ca-gregory', {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-})
+import { getActiveLanguage, localize } from '@/i18n/LocaleContext'
 
-const dateTimeFormatter = new Intl.DateTimeFormat('ar-EG-u-ca-gregory', {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-})
-
-const timeFormatter = new Intl.DateTimeFormat('ar-EG-u-ca-gregory', {
-  hour: '2-digit',
-  minute: '2-digit',
-})
+function formatter(options: Intl.DateTimeFormatOptions) {
+  return new Intl.DateTimeFormat(getActiveLanguage() === 'ar' ? 'ar-EG-u-ca-gregory' : 'en-GB', options)
+}
 
 export function formatDate(value: string | null | undefined): string {
   if (!value) return '—'
   const date = new Date(value.length === 10 ? `${value}T00:00:00` : value)
   if (Number.isNaN(date.getTime())) return value
-  return dateFormatter.format(date)
+  return formatter({ year: 'numeric', month: 'short', day: 'numeric' }).format(date)
 }
 
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return '—'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
-  return dateTimeFormatter.format(date)
+  return formatter({ year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(date)
 }
 
 export function formatTime(value: string | null | undefined): string {
@@ -36,13 +23,13 @@ export function formatTime(value: string | null | undefined): string {
   const [h, m] = value.split(':')
   const date = new Date()
   date.setHours(Number(h ?? 0), Number(m ?? 0), 0, 0)
-  return timeFormatter.format(date)
+  return formatter({ hour: '2-digit', minute: '2-digit' }).format(date)
 }
 
 export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} بايت`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} كيلوبايت`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} ميجابايت`
+  if (bytes < 1024) return getActiveLanguage() === 'ar' ? `${bytes} بايت` : `${bytes} bytes`
+  if (bytes < 1024 * 1024) return getActiveLanguage() === 'ar' ? `${(bytes / 1024).toFixed(1)} كيلوبايت` : `${(bytes / 1024).toFixed(1)} KB`
+  return getActiveLanguage() === 'ar' ? `${(bytes / (1024 * 1024)).toFixed(1)} ميجابايت` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
 export function todayIso(): string {
@@ -63,7 +50,7 @@ const WEEKDAY_LABELS: Record<string, string> = {
 }
 
 export function weekdayLabel(day: string): string {
-  return WEEKDAY_LABELS[day] ?? day
+  return localize(WEEKDAY_LABELS[day] ?? day)
 }
 
 const GRADE_ORDINALS = [
@@ -73,7 +60,7 @@ const GRADE_ORDINALS = [
 
 export function gradeLevelLabel(level: number): string {
   const ordinal = GRADE_ORDINALS[level - 1]
-  return ordinal ? `الصف ${ordinal}` : `الصف ${level}`
+  return ordinal ? localize('الصف {{level}}', undefined, { level: ordinal }) : localize('الصف {{level}}', undefined, { level })
 }
 
 export function initials(name: string): string {

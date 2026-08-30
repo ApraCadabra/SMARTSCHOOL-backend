@@ -16,7 +16,7 @@ COPY pyproject.toml README.md alembic.ini ./
 COPY app ./app
 COPY migrations ./migrations
 
-RUN pip install .
+RUN pip install --retries 5 --default-timeout 120 .
 
 RUN useradd --create-home --uid 1000 appuser \
     && mkdir -p /app/private_uploads \

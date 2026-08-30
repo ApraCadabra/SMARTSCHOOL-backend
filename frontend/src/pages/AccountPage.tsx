@@ -6,9 +6,11 @@ import { useAuth } from '@/auth/AuthContext'
 import { Field } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { useToast } from '@/components/ui/Toast'
+import { useLocale } from '@/i18n/LocaleContext'
 
 export function AccountPage() {
   const { me } = useAuth()
+  const { t } = useLocale()
   const { push } = useToast()
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -21,7 +23,7 @@ export function AccountPage() {
     setError(null)
     try {
       await AuthApi.changePassword(currentPassword, newPassword)
-      push('تم تغيير كلمة المرور بنجاح', 'success')
+      push(t('تم تغيير كلمة المرور بنجاح'), 'success')
       setCurrentPassword('')
       setNewPassword('')
     } catch (err) {
@@ -37,19 +39,19 @@ export function AccountPage() {
 
       <div className="card" style={{ maxWidth: 480, marginBottom: 20 }}>
         <div className="card__header">
-          <h2>البيانات الأساسية</h2>
+          <h2>{t('البيانات الأساسية')}</h2>
         </div>
         <div className="card__body stack-sm">
           <div className="flex-between">
-            <span className="muted">الاسم</span>
+            <span className="muted">{t('الاسم')}</span>
             <strong>{me?.user.name}</strong>
           </div>
           <div className="flex-between">
-            <span className="muted">البريد الإلكتروني</span>
+            <span className="muted">{t('البريد الإلكتروني')}</span>
             <strong>{me?.user.email}</strong>
           </div>
           <div className="flex-between">
-            <span className="muted">الدور الوظيفي</span>
+            <span className="muted">{t('الدور الوظيفي')}</span>
             <strong>{me?.role.name}</strong>
           </div>
         </div>
@@ -57,7 +59,7 @@ export function AccountPage() {
 
       <div className="card" style={{ maxWidth: 480 }}>
         <div className="card__header">
-          <h2>تغيير كلمة المرور</h2>
+          <h2>{t('تغيير كلمة المرور')}</h2>
         </div>
         <form className="card__body stack-sm" onSubmit={onSubmit}>
           {error && <div className="banner banner--danger">{error}</div>}
@@ -81,7 +83,7 @@ export function AccountPage() {
             />
           </Field>
           <button className="btn btn--primary" type="submit" disabled={busy} style={{ alignSelf: 'flex-start' }}>
-            {busy ? 'جارٍ الحفظ...' : 'حفظ التغييرات'}
+            {busy ? t('جارٍ الحفظ...') : t('حفظ التغييرات')}
           </button>
         </form>
       </div>

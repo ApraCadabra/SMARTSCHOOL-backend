@@ -33,6 +33,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { to: '/classes', label: 'الفصول الدراسية', icon: 'classes', permission: 'classes.read' },
       { to: '/subjects', label: 'المواد الدراسية', icon: 'subjects', permission: 'subjects.read' },
       { to: '/timetable', label: 'الجدول الدراسي', icon: 'timetable', permission: 'timetable.read' },
+      { to: '/teacher-availability', label: 'توفر المعلمين', icon: 'clock', permission: 'timetable.read' },
     ],
   },
   {

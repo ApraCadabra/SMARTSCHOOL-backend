@@ -8,7 +8,7 @@ from app.dependencies.auth import require_permission
 from app.dependencies.services import get_homework_service
 from app.schemas.error import COMMON_ERROR_RESPONSES
 from app.schemas.homework import Homework, HomeworkCreateRequest, HomeworkUpdateRequest
-from app.schemas.page import PagedHomeworks
+from app.schemas.page import PagedHomeworks, PagedStudentHomeworks
 from app.schemas.studentHomework import StudentHomework, StudentHomeworkUpdateRequest
 from app.services.auth import Principal
 from app.services.homework import HomeworkService
@@ -96,15 +96,22 @@ async def restore_homework(
 
 @router.get(
     "/homework/{homework_id}/students",
-    response_model=list[StudentHomework],
+    response_model=PagedStudentHomeworks,
     tags=["StudentHomework"],
 )
 async def list_homework_students(
     principal: HomeworkReadPrincipal,
     service: HomeworkServiceDependency,
     homework_id: Annotated[int, Path(gt=0)],
-) -> list[StudentHomework]:
-    return await service.list_homework_students(principal, homework_id)
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> PagedStudentHomeworks:
+    return await service.list_homework_students(
+        principal,
+        homework_id,
+        page=page,
+        page_size=page_size,
+    )
 
 
 @router.get(

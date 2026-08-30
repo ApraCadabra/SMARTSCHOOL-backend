@@ -9,6 +9,7 @@ from app.schemas.common import ORMModel, PositiveId
 class AttachmentTable(StrEnum):
     STUDENTS = "students"
     HOMEWORKS = "homeworks"
+    STUDENT_HOMEWORKS = "student_homeworks"
     EXAMS = "exams"
     STUDENT_GRADES = "student_grades"
     ATTENDANCE_EXCEPTIONS = "attendance_exceptions"

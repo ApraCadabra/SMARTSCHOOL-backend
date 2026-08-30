@@ -18,6 +18,7 @@ import { HomeworkPage } from '@/pages/homework/HomeworkPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { GuardiansPage } from '@/pages/people/GuardiansPage'
+import { TeacherAvailabilityPage } from '@/pages/people/TeacherAvailabilityPage'
 import { TeachersPage } from '@/pages/people/TeachersPage'
 import { StudentDetailPage } from '@/pages/students/StudentDetailPage'
 import { StudentsListPage } from '@/pages/students/StudentsListPage'
@@ -65,6 +66,7 @@ export default function App() {
 
           <Route element={<RequirePermission permission="timetable.read" />}>
             <Route path="timetable" element={<TimetablePage />} />
+            <Route path="teacher-availability" element={<TeacherAvailabilityPage />} />
           </Route>
 
           <Route element={<RequirePermission permission="teachers.read" />}>

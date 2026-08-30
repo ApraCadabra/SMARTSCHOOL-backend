@@ -29,7 +29,11 @@ ADMIN_PERMISSIONS = (
     "enrollments.manage",
     "homework.read",
     "homework.manage",
+    "attachments.read",
+    "attachments.manage",
 )
+
+PDF_BYTES = b"%PDF-1.7\nstudent homework"
 
 
 def create_student(
@@ -60,13 +64,18 @@ def seed_homework_context(client: TestClient, seed_account) -> dict[str, object]
     teacher_user = seed_account(
         email="assigned-teacher@example.com",
         role_name="Teacher",
-        permissions=("homework.read", "homework.manage"),
+        permissions=(
+            "homework.read",
+            "homework.manage",
+            "attachments.read",
+            "attachments.manage",
+        ),
     )
     other_teacher_user = add_user_to_existing_role("other-teacher@example.com", "Teacher")
     guardian_user = seed_account(
         email="guardian@example.com",
         role_name="Guardian",
-        permissions=("homework.read",),
+        permissions=("homework.read", "attachments.read"),
     )
     other_guardian_user = add_user_to_existing_role("other-guardian@example.com", "Guardian")
     teacher_id = create_teacher(client, admin_headers, teacher_user.user_id)
@@ -134,15 +143,46 @@ def test_homework_eagerly_creates_completion_rows_and_enforces_teacher_scope(
         headers=context["teacher_headers"],
     )
     assert completions.status_code == 200, completions.text
-    assert completions.json() == [
+    payload = completions.json()
+    assert payload["meta"] == {
+        "page": 1,
+        "page_size": 50,
+        "total_items": 1,
+        "total_pages": 1,
+    }
+    assert payload["items"] == [
         {
+            "student_homework_id": payload["items"][0]["student_homework_id"],
             "homework_id": homework_id,
             "student_id": context["student_id"],
             "is_completed": False,
         }
     ]
+    assert payload["items"][0]["student_homework_id"] > 0
 
-    unrelated_teacher = client.post(
+    uploaded = client.post(
+        "/api/v1/attachments",
+        headers=context["teacher_headers"],
+        data={
+            "table_name": "student_homeworks",
+            "foreign_key_id": str(payload["items"][0]["student_homework_id"]),
+        },
+        files={"file": ("submission.pdf", PDF_BYTES, "application/pdf")},
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    downloaded = client.get(
+        f"/api/v1/attachments/{uploaded.json()['attachment_id']}/content",
+        headers=context["guardian_headers"],
+    )
+    assert downloaded.status_code == 200
+    assert downloaded.content == PDF_BYTES
+    unrelated_teacher = client.get(
+        f"/api/v1/attachments/{uploaded.json()['attachment_id']}",
+        headers=context["other_teacher_headers"],
+    )
+    assert unrelated_teacher.status_code == 403
+
+    unrelated_assignment = client.post(
         "/api/v1/homework",
         headers=context["other_teacher_headers"],
         json={
@@ -152,7 +192,7 @@ def test_homework_eagerly_creates_completion_rows_and_enforces_teacher_scope(
             "date": "2026-10-01",
         },
     )
-    assert unrelated_teacher.status_code == 403
+    assert unrelated_assignment.status_code == 403
 
     out_of_year = client.post(
         "/api/v1/homework",

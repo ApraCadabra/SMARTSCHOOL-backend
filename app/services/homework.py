@@ -14,7 +14,7 @@ from app.repositories.homework import HomeworkRepository
 from app.repositories.people import PeopleRepository
 from app.repositories.teaching import TeachingRepository
 from app.schemas.homework import HomeworkCreateRequest, HomeworkUpdateRequest
-from app.schemas.page import PagedHomeworks
+from app.schemas.page import PagedHomeworks, PagedStudentHomeworks
 from app.schemas.studentHomework import StudentHomeworkUpdateRequest
 from app.services.auth import Principal
 from app.services.pagination import pagination_meta
@@ -183,12 +183,23 @@ class HomeworkService:
         self,
         actor: Principal,
         homework_id: int,
-    ) -> list[StudentHomework]:
+        *,
+        page: int,
+        page_size: int,
+    ) -> PagedStudentHomeworks:
         homework = await self.get_homework(actor, homework_id)
         guardian_id, _ = await self._homework_scope(actor)
         if guardian_id is not None:
             raise ForbiddenError("Guardians cannot access the class completion roster")
-        return await self.homework.list_student_homeworks(homework)
+        rows, total = await self.homework.list_student_homeworks(
+            homework,
+            offset=(page - 1) * page_size,
+            limit=page_size,
+        )
+        return PagedStudentHomeworks(
+            items=rows,
+            meta=pagination_meta(page=page, page_size=page_size, total_items=total),
+        )
 
     async def get_student_homework(
         self,

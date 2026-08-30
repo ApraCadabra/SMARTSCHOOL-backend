@@ -1,3 +1,5 @@
+import { useLocale } from '@/i18n/LocaleContext'
+
 type Tone = 'success' | 'danger' | 'accent' | 'info' | 'neutral'
 
 export function Badge({ tone, children }: { tone: Tone; children: React.ReactNode }) {
@@ -12,17 +14,20 @@ const ATTENDANCE_LABELS: Record<string, { label: string; tone: Tone }> = {
 }
 
 export function AttendanceBadge({ status }: { status: string }) {
+  const { t } = useLocale()
   const meta = ATTENDANCE_LABELS[status] ?? { label: status, tone: 'neutral' as Tone }
-  return <Badge tone={meta.tone}>{meta.label}</Badge>
+  return <Badge tone={meta.tone}>{t(meta.label)}</Badge>
 }
 
 export function VerifiedBadge({ verified }: { verified: boolean }) {
-  return verified ? <Badge tone="success">موثّق</Badge> : <Badge tone="accent">بانتظار التوثيق</Badge>
+  const { t } = useLocale()
+  return verified ? <Badge tone="success">{t('موثّق')}</Badge> : <Badge tone="accent">{t('بانتظار التوثيق')}</Badge>
 }
 
 export function DeletedBadge({ deletedAt }: { deletedAt: string | null }) {
-  if (!deletedAt) return <Badge tone="success">نشط</Badge>
-  return <Badge tone="danger">محذوف</Badge>
+  const { t } = useLocale()
+  if (!deletedAt) return <Badge tone="success">{t('نشط')}</Badge>
+  return <Badge tone="danger">{t('محذوف')}</Badge>
 }
 
 const JOB_LABELS: Record<string, { label: string; tone: Tone }> = {
@@ -34,6 +39,7 @@ const JOB_LABELS: Record<string, { label: string; tone: Tone }> = {
 }
 
 export function JobStatusBadge({ status }: { status: string }) {
+  const { t } = useLocale()
   const meta = JOB_LABELS[status] ?? { label: status, tone: 'neutral' as Tone }
-  return <Badge tone={meta.tone}>{meta.label}</Badge>
+  return <Badge tone={meta.tone}>{t(meta.label)}</Badge>
 }

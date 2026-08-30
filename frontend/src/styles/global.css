@@ -214,8 +214,32 @@ ul {
   gap: var(--space-3);
 }
 
+.topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.language-toggle {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+}
+
+.language-toggle:hover {
+  background: var(--surface-sunken);
+  color: var(--ink);
+}
+
 .topbar__user-info {
-  text-align: right;
+  text-align: end;
 }
 
 .topbar__user-name {
@@ -522,7 +546,7 @@ table.data-table {
 }
 
 .data-table thead th {
-  text-align: right;
+  text-align: start;
   font-size: 11.5px;
   font-weight: 700;
   color: var(--ink-soft);
@@ -862,10 +886,21 @@ html[dir='rtl'] .drawer {
 /* ---------- Login page ---------- */
 
 .auth-screen {
+  position: relative;
   min-height: 100vh;
   display: grid;
   grid-template-columns: 1fr 1fr;
   background: var(--primary-dark);
+}
+
+.auth-screen__language-toggle {
+  position: absolute;
+  inset-block-start: var(--space-4);
+  inset-inline-end: var(--space-4);
+  z-index: 1;
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(20, 61, 50, 0.5);
+  color: #fff;
 }
 
 .auth-screen__panel {
@@ -1039,7 +1074,7 @@ html[dir='rtl'] .drawer {
 
 .perm-matrix th:first-child,
 .perm-matrix td:first-child {
-  text-align: right;
+  text-align: start;
   font-weight: 600;
   position: sticky;
   inset-inline-start: 0;

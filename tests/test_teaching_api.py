@@ -218,6 +218,10 @@ def test_teacher_availability_replaces_atomically_and_enforces_self_scope(
     second_session_id = create_session(client, admin_headers, day_id, "08:45:00", "09:30:00")
     teacher_headers = login_headers(client, first_teacher_user)
 
+    own_empty = client.get("/api/v1/teachers/me/availability", headers=teacher_headers)
+    assert own_empty.status_code == 200, own_empty.text
+    assert own_empty.json() == []
+
     saved = client.put(
         f"/api/v1/teachers/{first_teacher_id}/availability",
         headers=teacher_headers,
@@ -225,6 +229,14 @@ def test_teacher_availability_replaces_atomically_and_enforces_self_scope(
     )
     assert saved.status_code == 200, saved.text
     assert {row["session_id"] for row in saved.json()} == {first_session_id, second_session_id}
+
+    own_saved = client.put(
+        "/api/v1/teachers/me/availability",
+        headers=teacher_headers,
+        json={"session_ids": [first_session_id]},
+    )
+    assert own_saved.status_code == 200, own_saved.text
+    assert [row["session_id"] for row in own_saved.json()] == [first_session_id]
 
     replacement = client.put(
         f"/api/v1/teachers/{first_teacher_id}/availability",
@@ -240,6 +252,12 @@ def test_teacher_availability_replaces_atomically_and_enforces_self_scope(
         json={"session_ids": [first_session_id]},
     )
     assert other_teacher.status_code == 403
+
+    other_teacher_availability = client.get(
+        f"/api/v1/teachers/{second_teacher_id}/availability",
+        headers=teacher_headers,
+    )
+    assert other_teacher_availability.status_code == 403
 
     unknown_session = client.put(
         f"/api/v1/teachers/{first_teacher_id}/availability",
@@ -260,3 +278,52 @@ def test_teacher_availability_replaces_atomically_and_enforces_self_scope(
         json={"session_ids": [first_session_id]},
     )
     assert admin_override.status_code == 200
+
+
+def test_teacher_availability_can_be_filtered_by_day(
+    client: TestClient,
+    seed_account,
+) -> None:
+    admin = seed_account(permissions=ADMIN_PERMISSIONS)
+    admin_headers = login_headers(client, admin)
+    teacher_user = seed_account(
+        email="teacher@example.com",
+        role_name="Teacher",
+        permissions=("timetable.read", "timetable.manage"),
+    )
+    teacher_id = create_teacher(client, admin_headers, teacher_user.user_id)
+    sunday_id = create_day(client, admin_headers, "SUNDAY")
+    monday_id = create_day(client, admin_headers, "MONDAY")
+    sunday_session_id = create_session(client, admin_headers, sunday_id)
+    monday_session_id = create_session(client, admin_headers, monday_id)
+    teacher_headers = login_headers(client, teacher_user)
+
+    saved = client.put(
+        "/api/v1/teachers/me/availability",
+        headers=teacher_headers,
+        json={"session_ids": [sunday_session_id, monday_session_id]},
+    )
+    assert saved.status_code == 200, saved.text
+
+    own_filtered = client.get(
+        "/api/v1/teachers/me/availability",
+        headers=teacher_headers,
+        params={"day_id": monday_id},
+    )
+    assert own_filtered.status_code == 200, own_filtered.text
+    assert [row["session_id"] for row in own_filtered.json()] == [monday_session_id]
+
+    filtered = client.get(
+        f"/api/v1/teachers/{teacher_id}/availability",
+        headers=admin_headers,
+        params={"day_id": sunday_id},
+    )
+    assert filtered.status_code == 200, filtered.text
+    assert [row["session_id"] for row in filtered.json()] == [sunday_session_id]
+
+    invalid_day = client.get(
+        f"/api/v1/teachers/{teacher_id}/availability",
+        headers=admin_headers,
+        params={"day_id": 0},
+    )
+    assert invalid_day.status_code == 422

@@ -256,17 +256,22 @@ class TeachingRepository:
         await self.session.delete(session)
         await self.session.flush()
 
-    async def list_teacher_availability(self, teacher_id: int) -> list[TeacherAvailability]:
-        return list(
-            (
-                await self.session.scalars(
-                    select(TeacherAvailability)
-                    .where(TeacherAvailability.teacher_id == teacher_id)
-                    .options(selectinload(TeacherAvailability.session))
-                    .order_by(TeacherAvailability.session_id)
-                )
-            ).all()
+    async def list_teacher_availability(
+        self,
+        teacher_id: int,
+        *,
+        day_id: int | None = None,
+    ) -> list[TeacherAvailability]:
+        statement = (
+            select(TeacherAvailability)
+            .join(TeacherAvailability.session)
+            .where(TeacherAvailability.teacher_id == teacher_id)
+            .options(selectinload(TeacherAvailability.session))
+            .order_by(Session.day_id, Session.start_time, TeacherAvailability.session_id)
         )
+        if day_id is not None:
+            statement = statement.where(Session.day_id == day_id)
+        return list((await self.session.scalars(statement)).all())
 
     async def replace_teacher_availability(
         self,

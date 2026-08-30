@@ -396,6 +396,7 @@ class GradingService:
         include_deleted: bool,
     ) -> PagedExams:
         self._require_admin_for_deleted(actor, include_deleted)
+        guardian, _ = await self._grade_scope(actor)
         rows, total = await self.grading.list_exams(
             offset=(page - 1) * page_size,
             limit=page_size,
@@ -403,6 +404,7 @@ class GradingService:
             semester=semester,
             subject_id=subject_id,
             include_deleted=include_deleted,
+            guardian_id=guardian,
         )
         return PagedExams(
             items=rows, meta=pagination_meta(page=page, page_size=page_size, total_items=total)
@@ -415,6 +417,7 @@ class GradingService:
         exam = await self.grading.get_exam(exam_id, include_deleted=include_deleted)
         if exam is None or (not include_deleted and not await self._grade_is_active(exam.grade_id)):
             raise NotFoundError("Exam not found", code="EXAM_NOT_FOUND")
+        await self._authorize_exam_read(actor, exam)
         return exam
 
     async def create_exam(self, data: ExamCreateRequest, actor: Principal) -> Exam:
@@ -554,6 +557,15 @@ class GradingService:
                 teacher_id=teacher, class_id=enrollment.class_id, subject_id=result.grade.subject_id
             ):
                 raise ForbiddenError("Teacher may access only assigned student grades")
+
+    async def _authorize_exam_read(self, actor: Principal, exam: Exam) -> None:
+        guardian, _ = await self._grade_scope(actor)
+        if guardian is not None and not await self.grading.guardian_has_student_for_exam(
+            guardian_id=guardian,
+            academic_year_id=exam.academic_year_id,
+            grade_level=exam.grade.subject.grade_level,
+        ):
+            raise ForbiddenError("Guardian may access only exams for linked students")
 
     async def _grade_scope(self, actor: Principal) -> tuple[int | None, int | None]:
         guardian = await self.people.get_guardian_by_user(actor.user.user_id)

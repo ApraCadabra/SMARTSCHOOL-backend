@@ -11,7 +11,7 @@ from app.core.exceptions import ForbiddenError, NotFoundError
 from app.models.attachment import Attachment
 from app.models.attendance import AttendanceException
 from app.models.grading import Exam, StudentGrade
-from app.models.homework import Homework
+from app.models.homework import Homework, StudentHomework
 from app.models.people import Student
 from app.repositories.academic import AcademicRepository
 from app.repositories.attachments import AttachmentRepository
@@ -172,6 +172,10 @@ class AttachmentService:
             target = await self.homework.get_homework(foreign_key_id)
             if target is not None and not await self._homework_references_active(target):
                 target = None
+        elif target_table is AttachmentTable.STUDENT_HOMEWORKS:
+            target = await self.homework.get_student_homework_by_id(foreign_key_id)
+            if target is not None and not await self._student_homework_references_active(target):
+                target = None
         elif target_table is AttachmentTable.EXAMS:
             target = await self.grading.get_exam(foreign_key_id)
             if target is not None and not await self._exam_references_active(target):
@@ -196,11 +200,16 @@ class AttachmentService:
             await self._authorize_student(actor, target, guardian, teacher)
         elif table_name == AttachmentTable.HOMEWORKS.value:
             await self._authorize_homework(target, guardian, teacher, write=False)
+        elif table_name == AttachmentTable.STUDENT_HOMEWORKS.value:
+            await self._authorize_student_homework(target, guardian, teacher, write=False)
         elif table_name == AttachmentTable.STUDENT_GRADES.value:
+            if guardian is not None:
+                raise ForbiddenError("Guardians cannot download student grade attachments")
             await self._authorize_student_grade(target, guardian, teacher, write=False)
+        elif table_name == AttachmentTable.EXAMS.value and guardian is not None:
+            raise ForbiddenError("Guardians cannot download exam attachments")
         elif table_name == AttachmentTable.ATTENDANCE_EXCEPTIONS.value:
             await self._authorize_attendance(target, guardian, teacher, write=False)
-        # Exam reads are globally visible to callers with attachments.read, matching exams.read.
 
     async def _authorize_target_write(
         self, actor: Principal, table_name: str, target: object
@@ -212,6 +221,8 @@ class AttachmentService:
             await self._authorize_student(actor, target, guardian, teacher)
         elif table_name == AttachmentTable.HOMEWORKS.value:
             await self._authorize_homework(target, guardian, teacher, write=True)
+        elif table_name == AttachmentTable.STUDENT_HOMEWORKS.value:
+            await self._authorize_student_homework(target, guardian, teacher, write=True)
         elif table_name == AttachmentTable.STUDENT_GRADES.value:
             await self._authorize_student_grade(target, guardian, teacher, write=True)
         elif table_name == AttachmentTable.ATTENDANCE_EXCEPTIONS.value:
@@ -246,6 +257,16 @@ class AttachmentService:
             students = await self.academic.list_class_students(homework.class_subject.class_id)
             if not any(student.guardian_id == guardian.guardian_id for student in students):
                 raise ForbiddenError("Guardian may access only linked homework attachments")
+
+    async def _authorize_student_homework(
+        self, target: object, guardian, teacher, *, write: bool
+    ) -> None:
+        submission = self._as(StudentHomework, target)
+        if guardian is not None and (
+            write or submission.student.guardian_id != guardian.guardian_id
+        ):
+            raise ForbiddenError("Guardian may access only linked student homework attachments")
+        await self._authorize_homework(submission.homework, guardian, teacher, write=write)
 
     async def _authorize_student_grade(
         self, target: object, guardian, teacher, *, write: bool
@@ -288,9 +309,20 @@ class AttachmentService:
 
     async def _homework_references_active(self, homework: Homework) -> bool:
         return (
-            (await self.academic.get_class(homework.class_subject.class_id)) is not None
+            homework.deleted_at is None
+            and (await self.academic.get_class(homework.class_subject.class_id)) is not None
             and (await self.teaching.get_subject(homework.class_subject.subject_id)) is not None
             and (await self.people.get_teacher(homework.class_subject.teacher_id)) is not None
+        )
+
+    async def _student_homework_references_active(self, submission: StudentHomework) -> bool:
+        return (
+            submission.student.deleted_at is None
+            and await self._homework_references_active(submission.homework)
+            and await self.homework.student_is_enrolled_in_homework_class(
+                submission.homework,
+                submission.student_id,
+            )
         )
 
     async def _exam_references_active(self, exam: Exam) -> bool:
