@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { Icon } from '@/icons/Icon'
+import { useLocale } from '@/i18n/LocaleContext'
 
 export interface SearchOption {
   value: number
@@ -21,6 +22,7 @@ export function SearchSelect({
   placeholder?: string
   disabled?: boolean
 }) {
+  const { t } = useLocale()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [options, setOptions] = useState<SearchOption[]>([])
@@ -58,11 +60,11 @@ export function SearchSelect({
           justifyContent: 'space-between',
           alignItems: 'center',
           cursor: disabled ? 'not-allowed' : 'pointer',
-          textAlign: 'right',
+          textAlign: 'start',
           color: value ? 'var(--ink)' : 'var(--ink-faint)',
         }}
       >
-        <span>{value ? value.label : placeholder}</span>
+        <span>{value ? value.label : t(placeholder)}</span>
         <Icon name="chevron-down" width={14} height={14} />
       </button>
 
@@ -87,7 +89,7 @@ export function SearchSelect({
               className="input"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="اكتب للبحث..."
+              placeholder={t('اكتب للبحث...')}
             />
           </div>
           <div style={{ overflowY: 'auto' }}>
@@ -98,7 +100,7 @@ export function SearchSelect({
             )}
             {!loading && options.length === 0 && (
               <div style={{ padding: 14, fontSize: 12.5, color: 'var(--ink-faint)', textAlign: 'center' }}>
-                لا توجد نتائج
+                {t('لا توجد نتائج')}
               </div>
             )}
             {!loading &&
@@ -114,7 +116,7 @@ export function SearchSelect({
                   style={{
                     display: 'block',
                     width: '100%',
-                    textAlign: 'right',
+                    textAlign: 'start',
                     padding: '8px 12px',
                     background: value?.value === opt.value ? 'var(--primary-soft)' : 'transparent',
                     border: 'none',

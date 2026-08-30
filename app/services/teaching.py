@@ -472,18 +472,25 @@ class TeachingService:
         self,
         teacher_id: int,
         actor: Principal,
+        *,
+        day_id: int | None = None,
     ) -> list[TeacherAvailability]:
         teacher = await self.people.get_teacher(teacher_id)
         if teacher is None:
             raise NotFoundError("Teacher not found", code="TEACHER_NOT_FOUND")
         await self._authorize_availability_read(actor, teacher.teacher_id)
-        return await self.teaching.list_teacher_availability(teacher.teacher_id)
+        return await self.teaching.list_teacher_availability(teacher.teacher_id, day_id=day_id)
 
-    async def get_my_teacher_availability(self, actor: Principal) -> list[TeacherAvailability]:
+    async def get_my_teacher_availability(
+        self,
+        actor: Principal,
+        *,
+        day_id: int | None = None,
+    ) -> list[TeacherAvailability]:
         teacher = await self.people.get_teacher_by_user(actor.user.user_id)
         if teacher is None:
             raise ForbiddenError("Only teachers may access their availability")
-        return await self.teaching.list_teacher_availability(teacher.teacher_id)
+        return await self.teaching.list_teacher_availability(teacher.teacher_id, day_id=day_id)
 
     async def replace_my_teacher_availability(
         self,

@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 
+import { useLocale } from '@/i18n/LocaleContext'
+
 export function Field({
   label,
   htmlFor,
@@ -13,11 +15,12 @@ export function Field({
   hint?: string
   children: ReactNode
 }) {
+  const { t } = useLocale()
   return (
     <div className="field">
-      <label htmlFor={htmlFor}>{label}</label>
+      <label htmlFor={htmlFor}>{t(label)}</label>
       {children}
-      {error ? <span className="error">{error}</span> : hint ? <span className="hint">{hint}</span> : null}
+      {error ? <span className="error">{t(error)}</span> : hint ? <span className="hint">{t(hint)}</span> : null}
     </div>
   )
 }

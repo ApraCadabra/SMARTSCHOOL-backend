@@ -4,6 +4,7 @@ import type { PaginationMeta } from '@/api/types'
 
 import { EmptyState, LoadingRow } from './EmptyState'
 import { Icon } from '@/icons/Icon'
+import { useLocale } from '@/i18n/LocaleContext'
 
 export interface Column<T> {
   key: string
@@ -29,6 +30,7 @@ export function DataTable<T>({
   emptyHint?: string
   onRowClick?: (row: T) => void
 }) {
+  const { t } = useLocale()
   return (
     <div className="table-wrap">
       <table className="data-table">
@@ -36,7 +38,7 @@ export function DataTable<T>({
           <tr>
             {columns.map((c) => (
               <th key={c.key} style={{ width: c.width }}>
-                {c.header}
+                {t(c.header)}
               </th>
             ))}
           </tr>
@@ -59,34 +61,35 @@ export function DataTable<T>({
 }
 
 export function Pager({ meta, onPageChange }: { meta: PaginationMeta; onPageChange: (page: number) => void }) {
+  const { isRtl, t } = useLocale()
   if (meta.total_pages <= 1) {
     return (
       <div className="table-footer">
-        <span>{meta.total_items} نتيجة</span>
+        <span>{meta.total_items} {t('نتيجة')}</span>
       </div>
     )
   }
   return (
     <div className="table-footer">
       <span>
-        {meta.total_items} نتيجة &middot; صفحة {meta.page} من {meta.total_pages}
+        {meta.total_items} {t('نتيجة')} &middot; {t('صفحة {{page}} من {{total}}', { page: meta.page, total: meta.total_pages })}
       </span>
       <div className="pager">
         <button
           className="icon-btn"
           disabled={meta.page <= 1}
           onClick={() => onPageChange(meta.page - 1)}
-          aria-label="السابق"
+          aria-label={t('السابق')}
         >
-          <Icon name="chevron-start" width={16} height={16} style={{ transform: 'rotate(180deg)' }} />
+          <Icon name="chevron-start" width={16} height={16} style={isRtl ? { transform: 'rotate(180deg)' } : undefined} />
         </button>
         <button
           className="icon-btn"
           disabled={meta.page >= meta.total_pages}
           onClick={() => onPageChange(meta.page + 1)}
-          aria-label="التالي"
+          aria-label={t('التالي')}
         >
-          <Icon name="chevron-start" width={16} height={16} />
+          <Icon name="chevron-start" width={16} height={16} style={isRtl ? undefined : { transform: 'rotate(180deg)' }} />
         </button>
       </div>
     </div>

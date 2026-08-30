@@ -3,9 +3,11 @@ import { useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '@/auth/AuthContext'
 import { extractApiError } from '@/api/client'
+import { useLocale } from '@/i18n/LocaleContext'
 
 export function LoginPage() {
   const { login } = useAuth()
+  const { language, setLanguage, t } = useLocale()
   const navigate = useNavigate()
   const location = useLocation()
   const [email, setEmail] = useState('')
@@ -25,8 +27,8 @@ export function LoginPage() {
       const apiError = extractApiError(err)
       setError(
         apiError.code === 'LOGIN_RATE_LIMITED'
-          ? 'محاولات كثيرة، الرجاء الانتظار قليلاً قبل إعادة المحاولة.'
-          : 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+          ? t('محاولات كثيرة، الرجاء الانتظار قليلاً قبل إعادة المحاولة.')
+          : t('البريد الإلكتروني أو كلمة المرور غير صحيحة.'),
       )
     } finally {
       setBusy(false)
@@ -35,26 +37,33 @@ export function LoginPage() {
 
   return (
     <div className="auth-screen">
+      <button
+        className="language-toggle auth-screen__language-toggle"
+        type="button"
+        onClick={() => setLanguage(language === 'ar' ? 'en' : 'ar')}
+        aria-label={language === 'ar' ? 'Switch to English' : 'التبديل إلى العربية'}
+      >
+        {language === 'ar' ? 'English' : 'العربية'}
+      </button>
       <div className="auth-screen__panel">
         <div className="auth-screen__brand">
           <div className="sidebar__brand-mark">ر</div>
-          <h1>نظام سمارت سكول لإدارة المدرسة</h1>
+          <h1>{t('نظام سمارت سكول لإدارة المدرسة')}</h1>
           <p>
-            منصة موحّدة لمعهد رشد التعليمي تربط الإدارة والمعلمين بسجل الطلاب، الحضور،
-            الدرجات والجدول الدراسي — تعمل بالكامل على شبكة المدرسة المحلية دون الحاجة لإنترنت خارجي.
+            {t('منصة موحّدة لمعهد رشد التعليمي تربط الإدارة والمعلمين بسجل الطلاب، الحضور، الدرجات والجدول الدراسي — تعمل بالكامل على شبكة المدرسة المحلية دون الحاجة لإنترنت خارجي.')}
           </p>
         </div>
       </div>
       <div className="auth-screen__panel">
         <div className="auth-card">
-          <h2>تسجيل الدخول</h2>
-          <p className="sub">أدخل بيانات حسابك الوظيفي للمتابعة</p>
+          <h2>{t('تسجيل الدخول')}</h2>
+          <p className="sub">{t('أدخل بيانات حسابك الوظيفي للمتابعة')}</p>
 
           {error && <div className="banner banner--danger">{error}</div>}
 
           <form onSubmit={onSubmit}>
             <div className="field">
-              <label htmlFor="email">البريد الإلكتروني</label>
+              <label htmlFor="email">{t('البريد الإلكتروني')}</label>
               <input
                 id="email"
                 className="input"
@@ -67,7 +76,7 @@ export function LoginPage() {
               />
             </div>
             <div className="field">
-              <label htmlFor="password">كلمة المرور</label>
+              <label htmlFor="password">{t('كلمة المرور')}</label>
               <input
                 id="password"
                 className="input"
@@ -81,7 +90,7 @@ export function LoginPage() {
               />
             </div>
             <button className="btn btn--primary" type="submit" disabled={busy}>
-              {busy ? 'جارٍ الدخول...' : 'دخول'}
+              {busy ? t('جارٍ الدخول...') : t('دخول')}
             </button>
           </form>
         </div>

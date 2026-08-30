@@ -276,8 +276,9 @@ async def delete_session(
 async def get_my_teacher_availability(
     principal: TimetableReadPrincipal,
     service: TeachingServiceDependency,
+    day_id: Annotated[int | None, Query(gt=0)] = None,
 ) -> list[TeacherAvailability]:
-    return await service.get_my_teacher_availability(principal)
+    return await service.get_my_teacher_availability(principal, day_id=day_id)
 
 
 @router.put(
@@ -302,8 +303,9 @@ async def get_teacher_availability(
     principal: TimetableReadPrincipal,
     service: TeachingServiceDependency,
     teacher_id: Annotated[int, Path(gt=0)],
+    day_id: Annotated[int | None, Query(gt=0)] = None,
 ) -> list[TeacherAvailability]:
-    return await service.get_teacher_availability(teacher_id, principal)
+    return await service.get_teacher_availability(teacher_id, principal, day_id=day_id)
 
 
 @router.put(

@@ -1,4 +1,5 @@
 import { Icon, type IconName } from '@/icons/Icon'
+import { useLocale } from '@/i18n/LocaleContext'
 
 export function EmptyState({
   icon = 'file',
@@ -9,20 +10,22 @@ export function EmptyState({
   title: string
   hint?: string
 }) {
+  const { t } = useLocale()
   return (
     <div className="empty-state">
       <Icon name={icon} />
-      <strong>{title}</strong>
-      {hint && <span>{hint}</span>}
+      <strong>{t(title)}</strong>
+      {hint && <span>{t(hint)}</span>}
     </div>
   )
 }
 
 export function LoadingRow() {
+  const { t } = useLocale()
   return (
     <div className="loading-row">
       <span className="spinner" />
-      جارٍ التحميل...
+      {t('جارٍ التحميل...')}
     </div>
   )
 }

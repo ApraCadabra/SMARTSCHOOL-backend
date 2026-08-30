@@ -2,7 +2,7 @@
 
 React + TypeScript web portal for SmartSchool SMS (Rushd Educational Institute) —
 the admin/secretary/teacher-facing counterpart to the `SMARTSCHOOL-backend` API.
-Arabic-only, RTL, and built to run fully offline on the school's local network
+Bilingual Arabic (RTL) and English (LTR), and built to run fully offline on the school's local network
 (self-hosted fonts, no external CDN dependency at runtime).
 
 ## Stack
@@ -58,3 +58,7 @@ src/
 Navigation and page access are driven by the backend's real permission
 strings (`students.read`, `attendance.mark`, ...) — see
 `src/components/layout/nav.ts` and `src/auth/RequireAuth.tsx`.
+
+The language switch in the sign-in screen and top bar remembers the user’s
+choice in the browser. It updates the document language and text direction,
+so navigation is on the right for Arabic and on the left for English.

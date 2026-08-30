@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react'
 
 import { Icon } from '@/icons/Icon'
+import { useLocale } from '@/i18n/LocaleContext'
 
 export function Drawer({
   title,
@@ -13,12 +14,13 @@ export function Drawer({
   children: ReactNode
   footer?: ReactNode
 }) {
+  const { t } = useLocale()
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="drawer">
         <div className="drawer__header">
-          <h2>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="إغلاق">
+          <h2>{t(title)}</h2>
+          <button className="icon-btn" onClick={onClose} aria-label={t('إغلاق')}>
             <Icon name="x" width={18} height={18} />
           </button>
         </div>

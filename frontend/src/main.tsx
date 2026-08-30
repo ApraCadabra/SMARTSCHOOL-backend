@@ -6,6 +6,7 @@ import { BrowserRouter } from 'react-router-dom'
 
 import { AuthProvider } from '@/auth/AuthContext'
 import { ToastProvider } from '@/components/ui/Toast'
+import { LocaleProvider } from '@/i18n/LocaleContext'
 import App from './App.tsx'
 import './styles/global.css'
 
@@ -30,13 +31,15 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <ToastProvider>
-          <AuthProvider>
-            <App />
-          </AuthProvider>
-        </ToastProvider>
-      </BrowserRouter>
+      <LocaleProvider>
+        <BrowserRouter>
+          <ToastProvider>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </ToastProvider>
+        </BrowserRouter>
+      </LocaleProvider>
     </QueryClientProvider>
   </StrictMode>,
 )

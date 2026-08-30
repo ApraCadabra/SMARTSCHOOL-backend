@@ -94,10 +94,12 @@ export const TeachersApi = {
   create: (user_id: number) => api.post<Teacher>('/teachers', { user_id }).then((r) => r.data),
   remove: (id: number) => api.delete(`/teachers/${id}`),
   restore: (id: number) => api.post<Teacher>(`/teachers/${id}/restore`).then((r) => r.data),
-  availability: (id: number) => api.get<TeacherAvailability[]>(`/teachers/${id}/availability`).then((r) => r.data),
+  availability: (id: number, day_id?: number) =>
+    api.get<TeacherAvailability[]>(`/teachers/${id}/availability`, { params: day_id === undefined ? undefined : { day_id } }).then((r) => r.data),
   replaceAvailability: (id: number, session_ids: number[]) =>
     api.put<TeacherAvailability[]>(`/teachers/${id}/availability`, { session_ids }).then((r) => r.data),
-  myAvailability: () => api.get<TeacherAvailability[]>('/teachers/me/availability').then((r) => r.data),
+  myAvailability: (day_id?: number) =>
+    api.get<TeacherAvailability[]>('/teachers/me/availability', { params: day_id === undefined ? undefined : { day_id } }).then((r) => r.data),
   replaceMyAvailability: (session_ids: number[]) =>
     api.put<TeacherAvailability[]>('/teachers/me/availability', { session_ids }).then((r) => r.data),
 }

@@ -4,11 +4,13 @@ import { extractApiError } from '@/api/client'
 import { AttachmentsApi } from '@/api/endpoints'
 import type { Attachment } from '@/api/types'
 import { Icon } from '@/icons/Icon'
+import { useLocale } from '@/i18n/LocaleContext'
 
 import { useToast } from './Toast'
 
 export function AttachmentDownloadButton({ attachment }: { attachment: Attachment }) {
   const { push } = useToast()
+  const { t } = useLocale()
   const [downloading, setDownloading] = useState(false)
 
   async function download() {
@@ -38,7 +40,7 @@ export function AttachmentDownloadButton({ attachment }: { attachment: Attachmen
       }}
     >
       <Icon name="download" width={14} height={14} />
-      تنزيل
+      {t('تنزيل')}
     </button>
   )
 }

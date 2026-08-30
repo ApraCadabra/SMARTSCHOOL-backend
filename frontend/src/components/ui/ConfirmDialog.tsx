@@ -1,3 +1,5 @@
+import { useLocale } from '@/i18n/LocaleContext'
+
 export function ConfirmDialog({
   title,
   message,
@@ -15,17 +17,18 @@ export function ConfirmDialog({
   onConfirm: () => void
   onCancel: () => void
 }) {
+  const { t } = useLocale()
   return (
     <div className="overlay overlay--center" onMouseDown={(e) => e.target === e.currentTarget && onCancel()}>
       <div className="modal">
-        <h2 style={{ fontSize: 16, fontWeight: 800, marginBottom: 8 }}>{title}</h2>
-        <p style={{ color: 'var(--ink-soft)', fontSize: 13.5, lineHeight: 1.7 }}>{message}</p>
-        <div style={{ display: 'flex', justifyContent: 'left', gap: 8, marginTop: 20 }}>
+        <h2 style={{ fontSize: 16, fontWeight: 800, marginBottom: 8 }}>{t(title)}</h2>
+        <p style={{ color: 'var(--ink-soft)', fontSize: 13.5, lineHeight: 1.7 }}>{t(message)}</p>
+        <div style={{ display: 'flex', justifyContent: 'flex-start', gap: 8, marginTop: 20 }}>
           <button className="btn btn--secondary" onClick={onCancel} disabled={busy}>
-            إلغاء
+            {t('إلغاء')}
           </button>
           <button className={`btn ${danger ? 'btn--danger' : 'btn--primary'}`} onClick={onConfirm} disabled={busy}>
-            {busy ? 'جارٍ التنفيذ...' : confirmLabel}
+            {busy ? t('جارٍ التنفيذ...') : t(confirmLabel)}
           </button>
         </div>
       </div>

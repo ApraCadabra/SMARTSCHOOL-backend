@@ -2,19 +2,21 @@ import { NavLink } from 'react-router-dom'
 
 import { useAuth } from '@/auth/AuthContext'
 import { Icon } from '@/icons/Icon'
+import { useLocale } from '@/i18n/LocaleContext'
 
 import { NAV_GROUPS } from './nav'
 
 export function Sidebar() {
   const { can } = useAuth()
+  const { t } = useLocale()
 
   return (
     <aside className="sidebar">
       <div className="sidebar__brand">
         <div className="sidebar__brand-mark">ر</div>
         <div className="sidebar__brand-text">
-          <strong>سمارت سكول</strong>
-          <span>معهد رشد التعليمي</span>
+          <strong>{t('سمارت سكول')}</strong>
+          <span>{t('معهد رشد التعليمي')}</span>
         </div>
       </div>
 
@@ -24,7 +26,7 @@ export function Sidebar() {
           if (visibleItems.length === 0) return null
           return (
             <div key={group.label}>
-              <div className="sidebar__group-label">{group.label}</div>
+              <div className="sidebar__group-label">{t(group.label)}</div>
               <ul>
                 {visibleItems.map((item) => (
                   <li key={item.to}>
@@ -34,7 +36,7 @@ export function Sidebar() {
                       className={({ isActive }) => `sidebar__link${isActive ? ' active' : ''}`}
                     >
                       <Icon name={item.icon} />
-                      {item.label}
+                      {t(item.label)}
                     </NavLink>
                   </li>
                 ))}
@@ -44,7 +46,7 @@ export function Sidebar() {
         })}
       </nav>
 
-      <div className="sidebar__footer">SmartSchool SMS &middot; الإصدار 1.0</div>
+      <div className="sidebar__footer">SmartSchool SMS &middot; {t('الإصدار 1.0')}</div>
     </aside>
   )
 }

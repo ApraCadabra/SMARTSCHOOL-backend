@@ -29,23 +29,24 @@ export function TeacherAvailabilityPage() {
   const { push } = useToast()
   const queryClient = useQueryClient()
   const [editor, setEditor] = useState<'add' | number | null>(null)
+  const [dayId, setDayId] = useState<number | null>(null)
 
   const daysQuery = useQuery({ queryKey: ['days'], queryFn: () => DaysApi.list() })
   const sessionsQuery = useQuery({ queryKey: ['sessions'], queryFn: () => SessionsApi.list({ page_size: 200 }) })
   const myAvailabilityQuery = useQuery({
     queryKey: ['teacher-availability', 'me'],
-    queryFn: TeachersApi.myAvailability,
+    queryFn: () => TeachersApi.myAvailability(),
     enabled: !isAdmin,
   })
   const allAvailabilityQuery = useQuery({
-    queryKey: ['teacher-availability', 'all'],
+    queryKey: ['teacher-availability', 'all', dayId],
     enabled: isAdmin,
     queryFn: async (): Promise<AvailabilityOverview[]> => {
       const teachers = await fetchAllPages((page, pageSize) => TeachersApi.list({ page, page_size: pageSize }))
       return Promise.all(
         teachers.map(async (teacher) => ({
           teacher,
-          availability: await TeachersApi.availability(teacher.teacher_id),
+          availability: await TeachersApi.availability(teacher.teacher_id, dayId ?? undefined),
         })),
       )
     },
@@ -71,7 +72,13 @@ export function TeacherAvailabilityPage() {
   const sessionLabel = (sessionId: number) => formatSession(sessionById.get(sessionId), daysById)
   const canManage = can('timetable.manage')
   const myAvailability = myAvailabilityQuery.data ?? EMPTY_AVAILABILITY
-  const sortedMyAvailability = [...myAvailability].sort((left, right) => compareSessions(left.session_id, right.session_id, sessionById, daysById))
+  const filteredMyAvailability = dayId === null
+    ? myAvailability
+    : myAvailability.filter((availability) => sessionById.get(availability.session_id)?.day_id === dayId)
+  const sortedMyAvailability = [...filteredMyAvailability].sort((left, right) => compareSessions(left.session_id, right.session_id, sessionById, daysById))
+  const sortedDays = [...(daysQuery.data ?? EMPTY_DAYS)].sort(
+    (left, right) => WEEK_ORDER.indexOf(left.day) - WEEK_ORDER.indexOf(right.day),
+  )
 
   const saveSlot = (sessionId: number) => {
     const existingIds = myAvailability.map((availability) => availability.session_id)
@@ -157,6 +164,23 @@ export function TeacherAvailabilityPage() {
           ) : undefined
         }
       />
+
+      <div style={{ marginBottom: 16, maxWidth: 260 }}>
+        <Field label="تصفية حسب اليوم">
+          <select
+            className="input"
+            value={dayId ?? ''}
+            onChange={(event) => setDayId(event.target.value === '' ? null : Number(event.target.value))}
+          >
+            <option value="">كل الأيام</option>
+            {sortedDays.map((day) => (
+              <option key={day.day_id} value={day.day_id}>
+                {weekdayLabel(day.day)}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
 
       {!isAdmin && !canManage && (
         <div className="banner banner--info">يمكنك عرض أوقات توفرك، لكنك تحتاج إلى صلاحية إدارة الجدول لتعديلها.</div>
