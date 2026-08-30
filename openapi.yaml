@@ -1477,13 +1477,8 @@ components:
           minimum: 1
     TimetableGenerateRequest:
       type: object
+      description: Generation always uses the latest academic year, ordered by start date.
       properties:
-        academic_year_id:
-          type: integer
-          format: int64
-          minimum: 1
-          description: Academic year whose classes are scheduled. If omitted, backend resolves the current academic
-            year by date.
         commit:
           type: boolean
           default: false
@@ -1505,6 +1500,78 @@ components:
           type: array
           items:
             type: string
+    TimetableDraftEntry:
+      type: object
+      required:
+      - timetable_id
+      - session_id
+      properties:
+        timetable_id:
+          type: integer
+          format: int64
+          minimum: 1
+        session_id:
+          type: integer
+          format: int64
+          minimum: 1
+    TimetableCommitRequest:
+      type: object
+      required:
+      - entries
+      properties:
+        entries:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/TimetableDraftEntry'
+    TimetableConflict:
+      type: object
+      required:
+      - session_id
+      - conflict_type
+      - class_subject_ids
+      - teacher_ids
+      properties:
+        session_id:
+          type: integer
+          format: int64
+          minimum: 1
+        conflict_type:
+          type: string
+          enum:
+          - CLASS_SESSION_CONFLICT
+          - TEACHER_SESSION_CONFLICT
+          - TEACHER_UNAVAILABLE
+          - DUPLICATE_CLASS_SUBJECT_SESSION
+        class_subject_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+        teacher_ids:
+          type: array
+          items:
+            type: integer
+            format: int64
+            minimum: 1
+    TimetableCommitResult:
+      type: object
+      required:
+      - valid
+      - entries
+      - conflicts
+      properties:
+        valid:
+          type: boolean
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/Timetable'
+        conflicts:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimetableConflict'
     AttendanceStatus:
       type: string
       enum:
@@ -5712,6 +5779,50 @@ paths:
       - Teacher must be available.
       - No teacher/session conflict.
       - No class/session conflict.
+  /timetable/commit:
+    put:
+      summary: Validate and atomically commit staged timetable changes
+      tags:
+      - Timetable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimetableCommitRequest'
+      responses:
+        '200':
+          description: Committed entries or detailed draft conflicts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimetableCommitResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - bearerAuth: []
+      x-default-role-access:
+      - Admin
+      - Secretary
+      x-required-permissions:
+      - timetable.manage
+      x-transactional: true
+      x-business-rules:
+      - Draft changes are checked together with every current timetable entry.
+      - A conflicting draft is returned without changing the current timetable.
+      - Conflicts identify the affected class subjects and teachers.
   /timetable/generate:
     post:
       summary: Generate current timetable

@@ -155,6 +155,82 @@ def test_manual_timetable_rejects_unavailable_teacher_and_slot_conflicts(
     assert unavailable.json()["code"] == "TEACHER_UNAVAILABLE"
 
 
+def test_manual_timetable_draft_allows_conflicts_but_will_not_commit_them(
+    client: TestClient, seed_account
+) -> None:
+    context = seed_timetable_context(client, seed_account)
+    first = client.post(
+        "/api/v1/timetable",
+        headers=context["headers"],
+        json={
+            "session_id": context["sessions"][0],
+            "class_subject_id": context["mathematics_assignment"],
+        },
+    )
+    second = client.post(
+        "/api/v1/timetable",
+        headers=context["headers"],
+        json={
+            "session_id": context["sessions"][1],
+            "class_subject_id": context["science_assignment"],
+        },
+    )
+    assert first.status_code == 201, first.text
+    assert second.status_code == 201, second.text
+
+    conflicting = client.put(
+        "/api/v1/timetable/commit",
+        headers=context["headers"],
+        json={
+            "entries": [
+                {
+                    "timetable_id": first.json()["timetable_id"],
+                    "session_id": context["sessions"][1],
+                }
+            ]
+        },
+    )
+    assert conflicting.status_code == 200, conflicting.text
+    assert conflicting.json()["valid"] is False
+    conflict = next(
+        item
+        for item in conflicting.json()["conflicts"]
+        if item["conflict_type"] == "CLASS_SESSION_CONFLICT"
+    )
+    assert set(conflict["class_subject_ids"]) == {
+        context["mathematics_assignment"],
+        context["science_assignment"],
+    }
+
+    current = client.get("/api/v1/timetable", headers=context["headers"])
+    assert current.status_code == 200
+    current_by_id = {entry["timetable_id"]: entry for entry in current.json()["items"]}
+    assert current_by_id[first.json()["timetable_id"]]["session_id"] == context["sessions"][0]
+
+    committed = client.put(
+        "/api/v1/timetable/commit",
+        headers=context["headers"],
+        json={
+            "entries": [
+                {
+                    "timetable_id": first.json()["timetable_id"],
+                    "session_id": context["sessions"][1],
+                },
+                {
+                    "timetable_id": second.json()["timetable_id"],
+                    "session_id": context["sessions"][0],
+                },
+            ]
+        },
+    )
+    assert committed.status_code == 200, committed.text
+    assert committed.json()["valid"] is True
+    current = client.get("/api/v1/timetable", headers=context["headers"])
+    current_by_id = {entry["timetable_id"]: entry for entry in current.json()["items"]}
+    assert current_by_id[first.json()["timetable_id"]]["session_id"] == context["sessions"][1]
+    assert current_by_id[second.json()["timetable_id"]]["session_id"] == context["sessions"][0]
+
+
 def test_generation_meets_required_sessions_and_two_per_day_cap_and_replaces_current(
     client: TestClient, seed_account
 ) -> None:
@@ -162,7 +238,7 @@ def test_generation_meets_required_sessions_and_two_per_day_cap_and_replaces_cur
     preview = client.post(
         "/api/v1/timetable/generate",
         headers=context["headers"],
-        json={"academic_year_id": context["year_id"], "commit": False},
+        json={"commit": False},
     )
     assert preview.status_code == 200, preview.text
     body = preview.json()
@@ -186,7 +262,7 @@ def test_generation_meets_required_sessions_and_two_per_day_cap_and_replaces_cur
     committed = client.post(
         "/api/v1/timetable/generate",
         headers=context["headers"],
-        json={"academic_year_id": context["year_id"], "commit": True},
+        json={"commit": True},
     )
     assert committed.status_code == 200, committed.text
     assert committed.json()["valid"] is True
@@ -208,7 +284,7 @@ def test_generation_returns_conflict_when_daily_cap_makes_required_total_impossi
     generated = client.post(
         "/api/v1/timetable/generate",
         headers=context["headers"],
-        json={"academic_year_id": context["year_id"], "commit": True},
+        json={"commit": True},
     )
     assert generated.status_code == 200, generated.text
     assert generated.json()["valid"] is False

@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { extractApiError } from '@/api/client'
-import { AcademicYearsApi, ClassSubjectsApi, DaysApi, SessionsApi, TimetableApi } from '@/api/endpoints'
-import type { Session, SchoolDay, TimetableEntry, WeekDay } from '@/api/types'
+import { ClassSubjectsApi, DaysApi, SessionsApi, TimetableApi } from '@/api/endpoints'
+import type { TimetableConflict, TimetableEntry, WeekDay } from '@/api/types'
 import { useAuth } from '@/auth/AuthContext'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Drawer } from '@/components/ui/Drawer'
@@ -14,12 +14,14 @@ import { useToast } from '@/components/ui/Toast'
 import { Icon } from '@/icons/Icon'
 import { fetchAllPages } from '@/lib/fetchAll'
 import { formatTime, weekdayLabel } from '@/lib/format'
-import { loadAcademicYearOptions, loadClassSubjectOptions } from '@/lib/pickers'
+import { loadClassOptions } from '@/lib/pickers'
 import { useDirectory } from '@/lib/useDirectory'
+import { localize } from '@/i18n/LocaleContext'
 
 type Tab = 'grid' | 'sessions'
 
 const WEEK_ORDER: WeekDay[] = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY']
+const EMPTY_TIMETABLE_ENTRIES: TimetableEntry[] = []
 
 export function TimetablePage() {
   const [tab, setTab] = useState<Tab>('grid')
@@ -44,9 +46,7 @@ export function TimetablePage() {
 }
 
 const GENERATE_ERROR_LABELS: Record<string, string> = {
-  CURRENT_ACADEMIC_YEAR_NOT_FOUND: 'لا يوجد عام دراسي يشمل تاريخ اليوم — اختر عاماً دراسياً محدداً للتوليد.',
-  ACADEMIC_YEAR_OVERLAP: 'يوجد أكثر من عام دراسي يشمل تاريخ اليوم — اختر عاماً دراسياً محدداً للتوليد.',
-  ACADEMIC_YEAR_NOT_FOUND: 'العام الدراسي المحدد غير موجود.',
+  CURRENT_ACADEMIC_YEAR_NOT_FOUND: 'لا يوجد عام دراسي بعد.',
 }
 
 const ENTRY_ERROR_LABELS: Record<string, string> = {
@@ -58,30 +58,18 @@ function GridTab() {
   const { can, isAdmin } = useAuth()
   const { push } = useToast()
   const queryClient = useQueryClient()
-  const { className, subjectName } = useDirectory()
-  const [conflicts, setConflicts] = useState<string[] | null>(null)
-  const [year, setYear] = useState<SearchOption | null>(null)
-  const [toAdd, setToAdd] = useState<Session | null>(null)
-  const [toEdit, setToEdit] = useState<TimetableEntry | null>(null)
-  const [toRemove, setToRemove] = useState<TimetableEntry | null>(null)
-  const canManage = isAdmin || can('timetable.manage')
-
-  const yearsQuery = useQuery({ queryKey: ['academic-years'], queryFn: () => AcademicYearsApi.list({ page_size: 50 }) })
-  // Default to the school's only (or most recently created) academic year —
-  // don't rely on "today falls within some academic year", which isn't
-  // reliably true (e.g. before the school year starts) and is exactly what
-  // made the backend's own today-based lookup fail.
-  useEffect(() => {
-    if (year || !yearsQuery.data?.items.length) return
-    const first = yearsQuery.data.items[0]!
-    setYear({ value: first.academic_year_id, label: first.name })
-  }, [yearsQuery.data, year])
+  const { className, subjectName, teacherName } = useDirectory()
+  const [generationConflicts, setGenerationConflicts] = useState<string[] | null>(null)
+  const [commitConflicts, setCommitConflicts] = useState<TimetableConflict[] | null>(null)
+  const [classFilter, setClassFilter] = useState<SearchOption | null>(null)
+  const [selectedTimetableIds, setSelectedTimetableIds] = useState<number[]>([])
+  const [draftSessions, setDraftSessions] = useState<Record<number, number>>({})
 
   const daysQuery = useQuery({ queryKey: ['days'], queryFn: () => DaysApi.list() })
   const sessionsQuery = useQuery({ queryKey: ['sessions'], queryFn: () => SessionsApi.list({ page_size: 100 }) })
   const timetableQuery = useQuery({
-    queryKey: ['timetable'],
-    queryFn: () => fetchAllPages((page, page_size) => TimetableApi.list({ page, page_size })),
+    queryKey: ['timetable', classFilter?.value ?? null],
+    queryFn: () => fetchAllPages((page, page_size) => TimetableApi.list({ page, page_size, class_id: classFilter?.value })),
   })
   const classSubjectsQuery = useQuery({
     queryKey: ['class-subjects-all'],
@@ -89,12 +77,12 @@ function GridTab() {
   })
 
   const generateMutation = useMutation({
-    mutationFn: (commit: boolean) => TimetableApi.generate({ commit, academic_year_id: year?.value }),
+    mutationFn: (commit: boolean) => TimetableApi.generate({ commit }),
     onSuccess: (result, commit) => {
-      setConflicts(result.conflicts)
+      setGenerationConflicts(result.conflicts)
       if (commit && result.valid) {
         push('تم توليد الجدول الدراسي واعتماده', 'success')
-        timetableQuery.refetch()
+        queryClient.invalidateQueries({ queryKey: ['timetable'] })
       } else if (result.valid) {
         push('لا توجد تعارضات — يمكنك الاعتماد الآن', 'success')
       } else {
@@ -107,12 +95,20 @@ function GridTab() {
     },
   })
 
-  const removeEntryMutation = useMutation({
-    mutationFn: (id: number) => TimetableApi.remove(id),
-    onSuccess: () => {
+  const commitMutation = useMutation({
+    mutationFn: (entries: { timetable_id: number; session_id: number }[]) =>
+      TimetableApi.commit({ entries }),
+    onSuccess: (result) => {
+      if (!result.valid) {
+        setCommitConflicts(result.conflicts)
+        push('تعذر حفظ تعديلات الجدول: توجد تعارضات يجب حلها.', 'danger')
+        return
+      }
+      setSelectedTimetableIds([])
+      setDraftSessions({})
+      setCommitConflicts(null)
       queryClient.invalidateQueries({ queryKey: ['timetable'] })
-      push('تم حذف الحصة من الجدول', 'success')
-      setToRemove(null)
+      push('تم حفظ تعديلات الجدول الدراسي', 'success')
     },
     onError: (err) => push(extractApiError(err).message, 'danger'),
   })
@@ -132,20 +128,103 @@ function GridTab() {
     return `${className(cs.class_id)} · ${subjectName(cs.subject_id)}`
   }
 
+  const timetableEntries = timetableQuery.data ?? EMPTY_TIMETABLE_ENTRIES
+  const draftEntries = useMemo(
+    () => timetableEntries.map((entry) => ({ ...entry, session_id: draftSessions[entry.timetable_id] ?? entry.session_id })),
+    [draftSessions, timetableEntries],
+  )
+  const entryById = useMemo(
+    () => new Map(draftEntries.map((entry) => [entry.timetable_id, entry])),
+    [draftEntries],
+  )
+  const draftChanges = Object.entries(draftSessions).map(([timetable_id, session_id]) => ({
+    timetable_id: Number(timetable_id),
+    session_id,
+  }))
+  const canManage = isAdmin || can('timetable.manage')
+
+  function selectForSwap(timetableId: number) {
+    if (selectedTimetableIds.includes(timetableId)) {
+      setSelectedTimetableIds(selectedTimetableIds.filter((id) => id !== timetableId))
+      return
+    }
+    if (selectedTimetableIds.length === 0) {
+      setSelectedTimetableIds([timetableId])
+      return
+    }
+    const first = entryById.get(selectedTimetableIds[0]!)
+    const next = entryById.get(timetableId)
+    if (first?.class_subject_id === next?.class_subject_id) {
+      push('اختر مادتين مختلفتين للتبديل', 'danger')
+      return
+    }
+    if (first?.session_id === next?.session_id) {
+      push('اختر حصتين من جلستين مختلفتين للتبديل', 'danger')
+      return
+    }
+    setSelectedTimetableIds([selectedTimetableIds[0]!, timetableId])
+  }
+
+  function stageSelectedSwap() {
+    const [firstId, secondId] = selectedTimetableIds
+    const first = entryById.get(firstId!)
+    const second = entryById.get(secondId!)
+    if (!first || !second) return
+    setDraftSessions((current) => ({
+      ...current,
+      [first.timetable_id]: second.session_id,
+      [second.timetable_id]: first.session_id,
+    }))
+    setSelectedTimetableIds([])
+    setCommitConflicts(null)
+    push('تم تبديل الحصتين كمشروع تعديل غير محفوظ', 'success')
+  }
+
+  function describeConflict(conflict: TimetableConflict) {
+    const subjects = conflict.class_subject_ids.map(classSubjectLabel).join('، ')
+    const teachers = conflict.teacher_ids.map(teacherName).join('، ')
+    const session = sessions.find((item) => item.session_id === conflict.session_id)
+    const sessionLabel = session ? `${formatTime(session.start_time)}–${formatTime(session.end_time)}` : `#${conflict.session_id}`
+    const typeLabels = {
+      CLASS_SESSION_CONFLICT: 'تعارض فصل',
+      TEACHER_SESSION_CONFLICT: 'تعارض معلم',
+      TEACHER_UNAVAILABLE: 'المعلم غير متاح',
+      DUPLICATE_CLASS_SUBJECT_SESSION: 'تكرار مادة في الحصة',
+    } as const
+    return localize('{{type}} في الحصة {{session}} — المواد: {{subjects}} — المعلمون: {{teachers}}', undefined, {
+      type: localize(typeLabels[conflict.conflict_type]),
+      session: sessionLabel,
+      subjects,
+      teachers,
+    })
+  }
+
   const isLoading = daysQuery.isLoading || sessionsQuery.isLoading || timetableQuery.isLoading
 
   return (
     <div>
-      {(isAdmin || can('timetable.manage')) && (
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
+        <div style={{ width: 220 }}>
+          <SearchSelect
+            value={classFilter}
+            onChange={(value) => {
+              setClassFilter(value)
+              setSelectedTimetableIds([])
+            }}
+            loadOptions={loadClassOptions}
+            placeholder="تصفية حسب الفصل"
+          />
+        </div>
+        {classFilter && <button className="btn btn--ghost btn--sm" onClick={() => setClassFilter(null)}>كل الفصول</button>}
+      </div>
+
+      {canManage && (
         <div className="card" style={{ marginBottom: 16 }}>
           <div className="card__body" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-            <div style={{ width: 220 }}>
-              <SearchSelect value={year} onChange={setYear} loadOptions={loadAcademicYearOptions} placeholder="العام الدراسي" />
-            </div>
             <button
               className="btn btn--secondary btn--sm"
               onClick={() => generateMutation.mutate(false)}
-              disabled={generateMutation.isPending || !year}
+              disabled={generateMutation.isPending}
             >
               <Icon name="calendar" width={14} height={14} />
               معاينة توليد الجدول
@@ -153,24 +232,70 @@ function GridTab() {
             <button
               className="btn btn--primary btn--sm"
               onClick={() => generateMutation.mutate(true)}
-              disabled={generateMutation.isPending || !year}
+              disabled={generateMutation.isPending}
             >
               <Icon name="check" width={14} height={14} />
               توليد واعتماد الجدول
             </button>
-            {conflicts && conflicts.length > 0 && (
-              <span className="badge badge--danger">{conflicts.length} تعارض</span>
+            {generationConflicts && generationConflicts.length > 0 && (
+              <span className="badge badge--danger">{generationConflicts.length} تعارض</span>
             )}
           </div>
-          {conflicts && conflicts.length > 0 && (
+          {generationConflicts && generationConflicts.length > 0 && (
             <div className="card__body" style={{ paddingTop: 0 }}>
               <div className="banner banner--danger" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
-                {conflicts.map((c, i) => (
+                {generationConflicts.map((c, i) => (
                   <span key={i}>{c}</span>
                 ))}
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {canManage && timetableEntries.length > 0 && (
+        <div className="banner banner--info timetable-swap-panel">
+          <div>
+            <strong>تعديل يدوي للجدول</strong>
+            <div className="muted">
+              {selectedTimetableIds.length === 0 && 'اختر مادة من حصة، ثم مادة من حصة مختلفة.'}
+              {selectedTimetableIds.length === 1 && 'اختر المادة الثانية التي تريد تبديلها معها.'}
+              {selectedTimetableIds.length === 2 && 'أصبح التبديل جاهزاً — أضفه كتعديل مؤقت.'}
+            </div>
+          </div>
+          <button
+            className="btn btn--secondary btn--sm"
+            disabled={selectedTimetableIds.length !== 2 || commitMutation.isPending}
+            onClick={stageSelectedSwap}
+          >
+            <Icon name="edit" width={14} height={14} />
+            تبديل الحصتين المحددتين
+          </button>
+        </div>
+      )}
+
+      {canManage && draftChanges.length > 0 && (
+        <div className="banner banner--warning timetable-swap-panel">
+          <div>
+            <strong>تعديلات يدوية غير محفوظة</strong>
+            <div className="muted">يمكنك الاستمرار في التبديل حتى لو ظهرت تعارضات. لن يتم حفظ الجدول قبل حلها.</div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <button className="btn btn--ghost btn--sm" disabled={commitMutation.isPending} onClick={() => { setDraftSessions({}); setCommitConflicts(null) }}>
+              إلغاء التعديلات
+            </button>
+            <button className="btn btn--primary btn--sm" disabled={commitMutation.isPending} onClick={() => commitMutation.mutate(draftChanges)}>
+              <Icon name="check" width={14} height={14} />
+              {commitMutation.isPending ? 'جارٍ التحقق والحفظ...' : 'حفظ التعديلات'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {commitConflicts && commitConflicts.length > 0 && (
+        <div className="banner banner--danger" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4, marginBottom: 16 }}>
+          <strong>تعذر حفظ الجدول بسبب التعارضات التالية:</strong>
+          {commitConflicts.map((conflict, index) => <span key={`${conflict.conflict_type}-${conflict.session_id}-${index}`}>{describeConflict(conflict)}</span>)}
         </div>
       )}
 
@@ -207,28 +332,23 @@ function GridTab() {
                     <td className="mono-num">{formatTime(start)}</td>
                     {sortedDays.map((d) => {
                       const session = sessions.find((s) => s.day_id === d.day_id && `${s.start_time}-${s.end_time}` === slot)
-                      const entries = session ? (timetableQuery.data ?? []).filter((t) => t.session_id === session.session_id) : []
+                      const entries = session ? draftEntries.filter((t) => t.session_id === session.session_id) : []
                       return (
                         <td key={d.day_id}>
                           {entries.length === 0 && !canManage && <span className="muted">—</span>}
                           {entries.map((e) => (
-                            <div
+                            <button
                               key={e.timetable_id}
-                              className="badge badge--info"
-                              style={{ marginBottom: 4, display: 'flex', alignItems: 'center', gap: 6 }}
+                              type="button"
+                              className={`badge badge--info timetable-entry-button${selectedTimetableIds.includes(e.timetable_id) ? ' selected' : ''}`}
+                              style={{ marginBottom: 4 }}
+                              disabled={!canManage || commitMutation.isPending}
+                              onClick={() => selectForSwap(e.timetable_id)}
+                              aria-pressed={selectedTimetableIds.includes(e.timetable_id)}
+                              title={canManage ? 'انقر لاختيار هذه الحصة للتبديل' : undefined}
                             >
-                              <span>{classSubjectLabel(e.class_subject_id)}</span>
-                              {canManage && (
-                                <span style={{ display: 'flex', gap: 2 }}>
-                                  <button className="icon-btn" style={{ padding: 1 }} onClick={() => setToEdit(e)}>
-                                    <Icon name="edit" width={11} height={11} />
-                                  </button>
-                                  <button className="icon-btn" style={{ padding: 1 }} onClick={() => setToRemove(e)}>
-                                    <Icon name="trash" width={11} height={11} className="text-danger" />
-                                  </button>
-                                </span>
-                              )}
-                            </div>
+                              {classSubjectLabel(e.class_subject_id)}
+                            </button>
                           ))}
                           {canManage && session && (
                             <button className="icon-btn" title="إضافة حصة هنا" onClick={() => setToAdd(session)}>

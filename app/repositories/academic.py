@@ -70,6 +70,13 @@ class AcademicRepository:
             ).all()
         )
 
+    async def get_latest_academic_year(self) -> AcademicYear | None:
+        return await self.session.scalar(
+            select(AcademicYear)
+            .order_by(AcademicYear.start_date.desc(), AcademicYear.academic_year_id.desc())
+            .limit(1)
+        )
+
     async def add_academic_year(self, academic_year: AcademicYear) -> AcademicYear:
         self.session.add(academic_year)
         await self.session.flush()

@@ -15,7 +15,7 @@ function formatToday(language: 'ar' | 'en') {
   }).format(new Date())
 }
 
-export function Topbar() {
+export function Topbar({ onMenu }: { onMenu?: () => void }) {
   const { me, logout } = useAuth()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -34,7 +34,12 @@ export function Topbar() {
 
   return (
     <header className="topbar">
-      <div>
+      <div className="topbar__greeting">
+        {onMenu && (
+          <button className="topbar__menu icon-btn" type="button" onClick={onMenu} aria-label={t('القائمة الرئيسية')}>
+            <Icon name="menu" width={21} height={21} />
+          </button>
+        )}
         <div className="topbar__title">{t('أهلاً، {{name}}', { name: me.user.name.split(' ')[0] ?? '' })}</div>
         <div className="topbar__meta">{formatToday(language)}</div>
       </div>

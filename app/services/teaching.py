@@ -284,7 +284,7 @@ class TeachingService:
                 session_id=timetable_entry.session_id,
                 class_id=class_.class_id,
                 teacher_id=teacher.teacher_id,
-                exclude_timetable_id=timetable_entry.timetable_id,
+                exclude_timetable_ids={timetable_entry.timetable_id},
             ):
                 raise ConflictError(
                     "Updated assignment conflicts with the current timetable",
