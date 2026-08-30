@@ -55,7 +55,7 @@ const ENTRY_ERROR_LABELS: Record<string, string> = {
 }
 
 function GridTab() {
-  const { isAdmin } = useAuth()
+  const { can, isAdmin } = useAuth()
   const { push } = useToast()
   const queryClient = useQueryClient()
   const { className, subjectName } = useDirectory()
@@ -64,9 +64,7 @@ function GridTab() {
   const [toAdd, setToAdd] = useState<Session | null>(null)
   const [toEdit, setToEdit] = useState<TimetableEntry | null>(null)
   const [toRemove, setToRemove] = useState<TimetableEntry | null>(null)
-  // Timetable changes are Admin-only, regardless of the "timetable.manage" permission —
-  // see require_admin on the backend for the enforced rule this UI mirrors.
-  const canManage = isAdmin
+  const canManage = isAdmin || can('timetable.manage')
 
   const yearsQuery = useQuery({ queryKey: ['academic-years'], queryFn: () => AcademicYearsApi.list({ page_size: 50 }) })
   // Default to the school's only (or most recently created) academic year —
@@ -138,7 +136,7 @@ function GridTab() {
 
   return (
     <div>
-      {isAdmin && (
+      {(isAdmin || can('timetable.manage')) && (
         <div className="card" style={{ marginBottom: 16 }}>
           <div className="card__body" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <div style={{ width: 220 }}>
@@ -440,7 +438,7 @@ function TimetableEntryDrawer({
 }
 
 function SessionsTab() {
-  const { isAdmin } = useAuth()
+  const { can, isAdmin } = useAuth()
   const { push } = useToast()
   const queryClient = useQueryClient()
   const [showAddDay, setShowAddDay] = useState(false)
@@ -451,9 +449,7 @@ function SessionsTab() {
   const daysQuery = useQuery({ queryKey: ['days'], queryFn: () => DaysApi.list() })
   const sessionsQuery = useQuery({ queryKey: ['sessions'], queryFn: () => SessionsApi.list({ page_size: 100 }) })
 
-  // Timetable changes are Admin-only, regardless of the "timetable.manage" permission —
-  // see require_admin on the backend for the enforced rule this UI mirrors.
-  const canManage = isAdmin
+  const canManage = isAdmin || can('timetable.manage')
 
   const updateDayMutation = useMutation({
     mutationFn: (data: { id: number; day: WeekDay }) => DaysApi.update(data.id, data.day),
