@@ -49,7 +49,10 @@ export async function loadAcademicYearOptions(query: string): Promise<SearchOpti
   return items.map((y) => ({ value: y.academic_year_id, label: y.name }))
 }
 
-export async function loadClassSubjectOptions(): Promise<SearchOption[]> {
+export async function loadClassSubjectOptions(query = ''): Promise<SearchOption[]> {
+  // /class-subjects has no server-side search parameter (its "search" would need to
+  // match across joined class/subject/teacher names), and the school-wide list is
+  // small and bounded — filter client-side instead, same approach used for /classes.
   const [{ items }, { items: classes }, { items: subjects }, { items: teachers }] = await Promise.all([
     ClassSubjectsApi.list({ page_size: 200 }),
     ClassesApi.list({ page_size: 200 }),
@@ -59,11 +62,14 @@ export async function loadClassSubjectOptions(): Promise<SearchOption[]> {
   const classById = new Map(classes.map((c) => [c.class_id, c.name]))
   const subjectById = new Map(subjects.map((s) => [s.subject_id, s.name]))
   const teacherById = new Map(teachers.map((t) => [t.teacher_id, t.user?.name]))
-  return items.map((cs) => ({
+  const options = items.map((cs) => ({
     value: cs.class_subject_id,
     label: `${classById.get(cs.class_id) ?? `فصل #${cs.class_id}`} — ${subjectById.get(cs.subject_id) ?? `مادة #${cs.subject_id}`}`,
     hint: teacherById.get(cs.teacher_id) ?? undefined,
   }))
+  const term = query.trim().toLowerCase()
+  if (!term) return options
+  return options.filter((o) => o.label.toLowerCase().includes(term) || o.hint?.toLowerCase().includes(term))
 }
 
 export async function loadUserOptions(query: string): Promise<SearchOption[]> {
