@@ -66,7 +66,11 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { name: 'subjects.read', label: 'عرض المواد الدراسية' },
       { name: 'subjects.manage', label: 'إدارة المواد الدراسية' },
       { name: 'timetable.read', label: 'عرض الجدول الدراسي' },
-      { name: 'timetable.manage', label: 'إدارة وتوليد الجدول الدراسي' },
+      {
+        name: 'timetable.manage',
+        label: 'إدارة وتوليد الجدول الدراسي',
+        hint: 'محجوزة لمدير النظام فقط — تفعيلها لدور آخر لن يمنحه إمكانية التعديل على الجدول',
+      },
     ],
   },
   {

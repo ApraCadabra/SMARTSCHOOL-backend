@@ -155,6 +155,71 @@ def test_manual_timetable_rejects_unavailable_teacher_and_slot_conflicts(
     assert unavailable.json()["code"] == "TEACHER_UNAVAILABLE"
 
 
+def test_timetable_and_schedule_structure_writes_are_admin_only(
+    client: TestClient, seed_account
+) -> None:
+    """A role granted "timetable.manage" (e.g. Secretary) must still be rejected —
+    only the Admin role may write to the timetable, days, or sessions. Reading
+    stays governed by "timetable.read" as before; only writes are locked down."""
+    context = seed_timetable_context(client, seed_account)
+    secretary_user = seed_account(
+        email="secretary-timetable@example.com",
+        role_name="Secretary",
+        permissions=("timetable.read", "timetable.manage"),
+    )
+    secretary_headers = login_headers(client, secretary_user)
+
+    denied_timetable = client.post(
+        "/api/v1/timetable",
+        headers=secretary_headers,
+        json={
+            "session_id": context["sessions"][0],
+            "class_subject_id": context["mathematics_assignment"],
+        },
+    )
+    assert denied_timetable.status_code == 403
+    assert denied_timetable.json()["code"] == "ADMIN_ONLY"
+
+    denied_generate = client.post(
+        "/api/v1/timetable/generate",
+        headers=secretary_headers,
+        json={"academic_year_id": context["year_id"], "commit": False},
+    )
+    assert denied_generate.status_code == 403
+    assert denied_generate.json()["code"] == "ADMIN_ONLY"
+
+    denied_day = client.post(
+        "/api/v1/days", headers=secretary_headers, json={"day": "WEDNESDAY"}
+    )
+    assert denied_day.status_code == 403
+    assert denied_day.json()["code"] == "ADMIN_ONLY"
+
+    denied_session = client.post(
+        "/api/v1/sessions",
+        headers=secretary_headers,
+        # The permission dependency runs before the handler body, so this never
+        # gets far enough to validate day_id — any value proves the 403 happens.
+        json={"day_id": 1, "start_time": "10:00:00", "end_time": "10:45:00"},
+    )
+    assert denied_session.status_code == 403
+    assert denied_session.json()["code"] == "ADMIN_ONLY"
+
+    # Reading is unaffected — "timetable.read" alone is still enough.
+    allowed_read = client.get("/api/v1/timetable", headers=secretary_headers)
+    assert allowed_read.status_code == 200
+
+    # The admin account from the shared context can still do all of the above.
+    allowed_timetable = client.post(
+        "/api/v1/timetable",
+        headers=context["headers"],
+        json={
+            "session_id": context["sessions"][0],
+            "class_subject_id": context["mathematics_assignment"],
+        },
+    )
+    assert allowed_timetable.status_code == 201, allowed_timetable.text
+
+
 def test_generation_meets_required_sessions_and_two_per_day_cap_and_replaces_current(
     client: TestClient, seed_account
 ) -> None:

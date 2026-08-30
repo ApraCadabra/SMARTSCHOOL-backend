@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, Response, status
 
-from app.dependencies.auth import require_permission
+from app.dependencies.auth import require_admin, require_permission
 from app.dependencies.services import get_timetable_service
 from app.schemas.error import COMMON_ERROR_RESPONSES
 from app.schemas.page import PagedTimetables
@@ -21,7 +21,10 @@ from app.services.timetable import TimetableService
 router = APIRouter(responses=COMMON_ERROR_RESPONSES)
 TimetableServiceDependency = Annotated[TimetableService, Depends(get_timetable_service)]
 TimetableReadPrincipal = Annotated[Principal, Depends(require_permission("timetable.read"))]
-TimetableManagePrincipal = Annotated[Principal, Depends(require_permission("timetable.manage"))]
+# Timetable changes are restricted to the Admin role directly, not the
+# "timetable.manage" permission — granting that permission to another role
+# must never let it edit the school-wide schedule.
+TimetableManagePrincipal = Annotated[Principal, Depends(require_admin)]
 
 
 @router.get("/timetable", response_model=PagedTimetables, tags=["Timetable"])
