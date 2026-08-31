@@ -19,6 +19,7 @@ import type {
   JobAcceptedResponse,
   JobStatus,
   MeResponse,
+  Notification,
   Paged,
   Permission,
   Role,
@@ -57,6 +58,16 @@ export const AuthApi = {
   me: () => api.get<MeResponse>('/auth/me').then((r) => r.data),
   changePassword: (current_password: string, new_password: string) =>
     api.post('/auth/change-password', { current_password, new_password }),
+}
+
+// ---------- Notifications ----------
+
+export const NotificationsApi = {
+  list: (params: ListParams = {}) =>
+    api.get<Paged<Notification>>('/notifications', { params }).then((r) => r.data),
+  unreadCount: () => api.get<{ count: number }>('/notifications/unread-count').then((r) => r.data),
+  markRead: (id: number) => api.patch<Notification>(`/notifications/${id}/read`).then((r) => r.data),
+  markAllRead: () => api.post<{ updated_count: number }>('/notifications/mark-all-read').then((r) => r.data),
 }
 
 // ---------- Users / RBAC ----------

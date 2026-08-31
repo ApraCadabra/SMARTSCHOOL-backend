@@ -7,6 +7,7 @@ from app.models.audit_log import AuditLog
 from app.models.grading import Exam, Grade, StudentGrade
 from app.models.homework import Homework, StudentHomework
 from app.models.import_job import ImportJob
+from app.models.notification import Notification
 from app.models.people import Guardian, Student, Teacher
 from app.models.rbac import Permission, PermissionMatrix, Role
 from app.models.teaching import ClassSubject, Day, Session, Subject, TeacherAvailability
@@ -28,6 +29,7 @@ __all__ = [
     "Guardian",
     "Homework",
     "ImportJob",
+    "Notification",
     "Permission",
     "PermissionMatrix",
     "Role",

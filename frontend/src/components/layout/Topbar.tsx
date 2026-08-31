@@ -6,6 +6,7 @@ import { Icon } from '@/icons/Icon'
 import { initials } from '@/lib/format'
 import { roleDisplayName } from '@/lib/permissionLabels'
 import { useLocale } from '@/i18n/LocaleContext'
+import { NotificationMenu } from './NotificationMenu'
 
 function formatToday(language: 'ar' | 'en') {
   return new Intl.DateTimeFormat(language === 'ar' ? 'ar-EG-u-ca-gregory' : 'en-GB', {
@@ -45,6 +46,7 @@ export function Topbar({ onMenu }: { onMenu?: () => void }) {
       </div>
 
       <div className="topbar__actions">
+        <NotificationMenu />
         <div className="topbar__user" ref={ref} style={{ position: 'relative' }}>
           <button
             className="topbar__user"

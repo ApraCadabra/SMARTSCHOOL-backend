@@ -9,6 +9,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 if TYPE_CHECKING:
+    from app.models.notification import Notification
     from app.models.rbac import Role
 
 BIGINT = BigInteger().with_variant(Integer, "sqlite")
@@ -37,6 +38,11 @@ class User(Base):
     role: Mapped["Role"] = relationship(back_populates="users", lazy="selectin")
     sessions: Mapped[list["AuthSession"]] = relationship(
         back_populates="user",
+        cascade="all, delete-orphan",
+    )
+    notifications: Mapped[list["Notification"]] = relationship(
+        back_populates="recipient",
+        foreign_keys="Notification.recipient_user_id",
         cascade="all, delete-orphan",
     )
 
