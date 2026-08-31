@@ -145,3 +145,44 @@ def test_assigned_role_cannot_be_deleted(
 
     assert response.status_code == 409
     assert response.json()["code"] == "ROLE_IN_USE"
+
+
+def test_required_roles_are_provisioned_and_cannot_be_removed_or_renamed(
+    client: TestClient,
+    admin_headers: dict[str, str],
+) -> None:
+    roles = client.get("/api/v1/roles", headers=admin_headers)
+
+    assert roles.status_code == 200
+    role_ids = {role["name"]: role["role_id"] for role in roles.json()["items"]}
+    assert {"Admin", "Teacher", "Guardian"}.issubset(role_ids)
+
+    deleted = client.delete(f"/api/v1/roles/{role_ids['Teacher']}", headers=admin_headers)
+    assert deleted.status_code == 409
+    assert deleted.json()["code"] == "ROLE_PROTECTED"
+
+    renamed = client.patch(
+        f"/api/v1/roles/{role_ids['Guardian']}",
+        headers=admin_headers,
+        json={"name": "Family"},
+    )
+    assert renamed.status_code == 409
+    assert renamed.json()["code"] == "ROLE_PROTECTED"
+
+
+def test_user_cannot_delete_self_or_change_own_role_permissions(
+    client: TestClient,
+    admin_account: SeededAccount,
+    admin_headers: dict[str, str],
+) -> None:
+    deleted = client.delete(f"/api/v1/users/{admin_account.user_id}", headers=admin_headers)
+    assert deleted.status_code == 403
+    assert deleted.json()["code"] == "SELF_DELETION_FORBIDDEN"
+
+    permissions_changed = client.put(
+        f"/api/v1/roles/{admin_account.role_id}/permissions",
+        headers=admin_headers,
+        json={"permission_ids": []},
+    )
+    assert permissions_changed.status_code == 403
+    assert permissions_changed.json()["code"] == "OWN_ROLE_PERMISSIONS_FORBIDDEN"

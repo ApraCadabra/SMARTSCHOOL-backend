@@ -102,7 +102,15 @@ class Settings(BaseSettings):
             "postgresql+asyncpg://"
         ):
             raise ValueError("PostgreSQL is required in staging and production")
+        required_role_names = ("Admin", self.teacher_role_name, self.guardian_role_name)
+        if len({name.casefold() for name in required_role_names}) != len(required_role_names):
+            raise ValueError("Required role names must be distinct")
         return self
+
+    @property
+    def required_role_names(self) -> tuple[str, str, str]:
+        """Return the immutable roles that every application database must contain."""
+        return ("Admin", self.teacher_role_name, self.guardian_role_name)
 
 
 @lru_cache

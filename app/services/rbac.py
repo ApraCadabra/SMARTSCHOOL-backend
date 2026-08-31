@@ -3,7 +3,8 @@
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import ConflictError, NotFoundError
+from app.core.config import Settings
+from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
 from app.models.rbac import Permission, Role
 from app.repositories.audit_logs import AuditLogRepository
 from app.repositories.rbac import PermissionRepository, RoleRepository
@@ -13,8 +14,9 @@ from app.services.pagination import pagination_meta
 
 
 class RBACService:
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, settings: Settings) -> None:
         self.session = session
+        self.settings = settings
         self.roles = RoleRepository(session)
         self.permissions = PermissionRepository(session)
         self.audit_logs = AuditLogRepository(session)
@@ -50,6 +52,11 @@ class RBACService:
         self, role_id: int, name: str | None, color: str | None, actor: Principal
     ) -> Role:
         role = await self.get_role(role_id)
+        if name is not None and name != role.name and self._is_required_role(role):
+            raise ConflictError(
+                "Built-in role names cannot be changed",
+                code="ROLE_PROTECTED",
+            )
         if name is not None:
             duplicate = await self.roles.get_by_name(name)
             if duplicate is not None and duplicate.role_id != role.role_id:
@@ -85,6 +92,8 @@ class RBACService:
         role = await self.get_role(role_id)
         if await self.roles.count_users(role_id):
             raise ConflictError("Role is assigned to users", code="ROLE_IN_USE")
+        if self._is_required_role(role):
+            raise ConflictError("Built-in roles cannot be deleted", code="ROLE_PROTECTED")
         await self.roles.delete(role)
         await self._audit_security("ROLE_DELETED", actor, "roles", role_id)
 
@@ -187,6 +196,11 @@ class RBACService:
         role = await self.roles.get(role_id, for_update=True)
         if role is None:
             raise NotFoundError("Role not found", code="ROLE_NOT_FOUND")
+        if role.role_id == actor.user.role_id:
+            raise ForbiddenError(
+                "Users cannot change permissions for their own role",
+                code="OWN_ROLE_PERMISSIONS_FORBIDDEN",
+            )
         permissions = await self.permissions.get_many(permission_ids)
         if len(permissions) != len(permission_ids):
             raise NotFoundError(
@@ -202,6 +216,11 @@ class RBACService:
             {"permission_ids": sorted(permission_ids)},
         )
         return sorted(permissions, key=lambda permission: permission.permission_id)
+
+    def _is_required_role(self, role: Role) -> bool:
+        return role.name.casefold() in {
+            role_name.casefold() for role_name in self.settings.required_role_names
+        }
 
     async def _audit_security(
         self,

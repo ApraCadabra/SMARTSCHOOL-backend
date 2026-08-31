@@ -52,8 +52,8 @@ def get_user_service(session: DatabaseSession, settings: ApplicationSettings) ->
     return UserService(session, settings)
 
 
-def get_rbac_service(session: DatabaseSession) -> RBACService:
-    return RBACService(session)
+def get_rbac_service(session: DatabaseSession, settings: ApplicationSettings) -> RBACService:
+    return RBACService(session, settings)
 
 
 def get_people_service(session: DatabaseSession, settings: ApplicationSettings) -> PeopleService:
