@@ -60,7 +60,7 @@ const GRADE_ORDINALS = [
 
 export function gradeLevelLabel(level: number): string {
   const ordinal = GRADE_ORDINALS[level - 1]
-  return ordinal ? localize('الصف {{level}}', undefined, { level: ordinal }) : localize('الصف {{level}}', undefined, { level })
+  return localize('الصف {{level}}', undefined, { level: ordinal ? localize(ordinal) : level })
 }
 
 export function initials(name: string): string {

@@ -53,10 +53,14 @@ function ComponentsTab() {
   const queryClient = useQueryClient()
   const { subjectName } = useDirectory()
   const [showCreate, setShowCreate] = useState(false)
+  const [page, setPage] = useState(1)
   const [toEdit, setToEdit] = useState<GradeComponent | null>(null)
   const [toDelete, setToDelete] = useState<GradeComponent | null>(null)
   const canManage = isAdmin || can('grades.manage')
-  const query = useQuery({ queryKey: ['grade-components'], queryFn: () => GradesApi.list({ page_size: 100 }) })
+  const query = useQuery({
+    queryKey: ['grade-components', page],
+    queryFn: () => GradesApi.list({ page, page_size: 25 }),
+  })
 
   const removeMutation = useMutation({
     mutationFn: (id: number) => GradesApi.remove(id),
@@ -100,7 +104,10 @@ function ComponentsTab() {
           </button>
         )}
       </div>
-      <DataTable columns={columns} rows={query.data?.items ?? []} rowKey={(g) => g.grade_id} isLoading={query.isLoading} emptyTitle="لا توجد مكوّنات تقييم بعد" emptyHint="مثال: امتحان نصفي، مشاركة صفية، واجبات" />
+      <div className="card">
+        <DataTable columns={columns} rows={query.data?.items ?? []} rowKey={(g) => g.grade_id} isLoading={query.isLoading} emptyTitle="لا توجد مكوّنات تقييم بعد" emptyHint="مثال: امتحان نصفي، مشاركة صفية، واجبات" />
+        {query.data && <Pager meta={query.data.meta} onPageChange={setPage} />}
+      </div>
 
       {showCreate && <ComponentFormDrawer onClose={() => setShowCreate(false)} />}
       {toEdit && (

@@ -5,19 +5,21 @@ import { extractApiError } from '@/api/client'
 import { TeachersApi } from '@/api/endpoints'
 import type { Teacher } from '@/api/types'
 import { useAuth } from '@/auth/AuthContext'
-import { DataTable, type Column } from '@/components/ui/DataTable'
+import { DataTable, Pager, type Column } from '@/components/ui/DataTable'
 import { Drawer } from '@/components/ui/Drawer'
 import { Field } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { SearchSelect, type SearchOption } from '@/components/ui/SearchSelect'
 import { useToast } from '@/components/ui/Toast'
 import { Icon } from '@/icons/Icon'
-import { loadUserOptions } from '@/lib/pickers'
 
 export function TeachersPage() {
   const { can, isAdmin } = useAuth()
   const [showCreate, setShowCreate] = useState(false)
-  const query = useQuery({ queryKey: ['teachers'], queryFn: () => TeachersApi.list({ page_size: 100 }) })
+  const [page, setPage] = useState(1)
+  const query = useQuery({
+    queryKey: ['teachers', page],
+    queryFn: () => TeachersApi.list({ page, page_size: 25 }),
+  })
 
   const columns: Column<Teacher>[] = [
     { key: 'name', header: 'الاسم', render: (t) => <strong>{t.user?.name ?? `#${t.teacher_id}`}</strong> },
@@ -29,7 +31,7 @@ export function TeachersPage() {
     <div>
       <PageHeader
         title="المعلمون"
-        subtitle="ربط حسابات المستخدمين بملفات المعلمين"
+        subtitle="إنشاء حسابات المعلمين وملفاتهم في خطوة واحدة"
         actions={
           (isAdmin || can('teachers.manage')) && (
             <button className="btn btn--primary" onClick={() => setShowCreate(true)}>
@@ -40,7 +42,10 @@ export function TeachersPage() {
         }
       />
 
-      <DataTable columns={columns} rows={query.data?.items ?? []} rowKey={(t) => t.teacher_id} isLoading={query.isLoading} emptyTitle="لا يوجد معلمون مسجّلون بعد" emptyHint="أضف مستخدماً بدور المعلم من صفحة المستخدمين أولاً" />
+      <div className="card">
+        <DataTable columns={columns} rows={query.data?.items ?? []} rowKey={(t) => t.teacher_id} isLoading={query.isLoading} emptyTitle="لا يوجد معلمون مسجّلون بعد" emptyHint="أضف أول معلم لإنشاء حسابه وملفه تلقائياً" />
+        {query.data && <Pager meta={query.data.meta} onPageChange={setPage} />}
+      </div>
 
       {showCreate && <TeacherFormDrawer onClose={() => setShowCreate(false)} />}
     </div>
@@ -50,13 +55,17 @@ export function TeachersPage() {
 function TeacherFormDrawer({ onClose }: { onClose: () => void }) {
   const { push } = useToast()
   const queryClient = useQueryClient()
-  const [user, setUser] = useState<SearchOption | null>(null)
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [phone, setPhone] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   const mutation = useMutation({
-    mutationFn: () => TeachersApi.create(user!.value),
+    mutationFn: () => TeachersApi.createUser({ name, email, password, phone_number: phone || null }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['teachers'] })
+      queryClient.invalidateQueries({ queryKey: ['users'] })
       push('تمت إضافة المعلم بنجاح', 'success')
       onClose()
     },
@@ -72,15 +81,24 @@ function TeacherFormDrawer({ onClose }: { onClose: () => void }) {
           <button className="btn btn--secondary" onClick={onClose}>
             إلغاء
           </button>
-          <button className="btn btn--primary" onClick={() => user && mutation.mutate()} disabled={!user || mutation.isPending}>
+          <button className="btn btn--primary" onClick={() => mutation.mutate()} disabled={!name.trim() || !email.trim() || password.length < 8 || mutation.isPending}>
             {mutation.isPending ? 'جارٍ الحفظ...' : 'حفظ'}
           </button>
         </>
       }
     >
       {error && <div className="banner banner--danger">{error}</div>}
-      <Field label="المستخدم" hint="يجب أن يملك المستخدم دور «معلم» مسبقاً">
-        <SearchSelect value={user} onChange={setUser} loadOptions={loadUserOptions} placeholder="ابحث عن المستخدم" />
+      <Field label="الاسم الكامل">
+        <input className="input" value={name} onChange={(event) => setName(event.target.value)} />
+      </Field>
+      <Field label="البريد الإلكتروني">
+        <input className="input" type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+      </Field>
+      <Field label="كلمة المرور" hint="8 أحرف على الأقل">
+        <input className="input" type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
+      </Field>
+      <Field label="رقم الهاتف" hint="اختياري">
+        <input className="input" value={phone} onChange={(event) => setPhone(event.target.value)} />
       </Field>
     </Drawer>
   )

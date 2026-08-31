@@ -34,10 +34,13 @@ class TeachingRepository:
         *,
         offset: int,
         limit: int,
+        grade_level: int | None,
         search: str | None,
         include_deleted: bool,
     ) -> tuple[list[Subject], int]:
         filters = [] if include_deleted else [Subject.deleted_at.is_(None)]
+        if grade_level is not None:
+            filters.append(Subject.grade_level == grade_level)
         if search:
             filters.append(func.lower(Subject.name).like(f"%{search.casefold()}%"))
         statement = (

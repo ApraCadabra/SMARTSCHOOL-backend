@@ -7,7 +7,12 @@ from fastapi import APIRouter, Depends, Path, Query, Response, status
 from app.dependencies.auth import require_permission
 from app.dependencies.services import get_people_service
 from app.schemas.error import COMMON_ERROR_RESPONSES
-from app.schemas.guardian import Guardian, GuardianCreateRequest, GuardianUpdateRequest
+from app.schemas.guardian import (
+    Guardian,
+    GuardianCreateRequest,
+    GuardianUpdateRequest,
+    GuardianUserCreateRequest,
+)
 from app.schemas.page import PagedGuardians, PagedStudents, PagedTeachers
 from app.schemas.student import (
     Student,
@@ -15,7 +20,12 @@ from app.schemas.student import (
     StudentUpdateRequest,
     StudentVerifyRequest,
 )
-from app.schemas.teacher import Teacher, TeacherCreateRequest, TeacherUpdateRequest
+from app.schemas.teacher import (
+    Teacher,
+    TeacherCreateRequest,
+    TeacherUpdateRequest,
+    TeacherUserCreateRequest,
+)
 from app.services.auth import Principal
 from app.services.people import PeopleService
 
@@ -57,6 +67,20 @@ async def create_teacher(
     service: PeopleServiceDependency,
 ) -> Teacher:
     return await service.create_teacher(data, principal)
+
+
+@router.post(
+    "/teachers/create-user",
+    response_model=Teacher,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Teachers"],
+)
+async def create_teacher_with_user(
+    data: TeacherUserCreateRequest,
+    principal: TeachersManagePrincipal,
+    service: PeopleServiceDependency,
+) -> Teacher:
+    return await service.create_teacher_with_user(data, principal)
 
 
 @router.get("/teachers/{teacher_id}", response_model=Teacher, tags=["Teachers"])
@@ -125,6 +149,20 @@ async def create_guardian(
     service: PeopleServiceDependency,
 ) -> Guardian:
     return await service.create_guardian(data, principal)
+
+
+@router.post(
+    "/guardians/create-user",
+    response_model=Guardian,
+    status_code=status.HTTP_201_CREATED,
+    tags=["Guardians"],
+)
+async def create_guardian_with_user(
+    data: GuardianUserCreateRequest,
+    principal: GuardiansManagePrincipal,
+    service: PeopleServiceDependency,
+) -> Guardian:
+    return await service.create_guardian_with_user(data, principal)
 
 
 @router.get("/guardians/me/students", response_model=list[Student], tags=["Guardians", "Students"])

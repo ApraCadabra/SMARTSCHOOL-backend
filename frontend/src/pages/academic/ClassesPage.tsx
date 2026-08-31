@@ -8,7 +8,7 @@ import type { SchoolClass } from '@/api/types'
 import { useAuth } from '@/auth/AuthContext'
 import { Badge } from '@/components/ui/Badge'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { DataTable, type Column } from '@/components/ui/DataTable'
+import { DataTable, Pager, type Column } from '@/components/ui/DataTable'
 import { Drawer } from '@/components/ui/Drawer'
 import { Field } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -19,6 +19,8 @@ import { gradeLevelLabel } from '@/lib/format'
 import { loadAcademicYearOptions, loadTeacherOptions } from '@/lib/pickers'
 import { useDirectory } from '@/lib/useDirectory'
 
+const GRADE_LEVELS = Array.from({ length: 12 }, (_, index) => index + 1)
+
 export function ClassesPage() {
   const { can, isAdmin } = useAuth()
   const navigate = useNavigate()
@@ -26,22 +28,21 @@ export function ClassesPage() {
   const queryClient = useQueryClient()
   const [showCreate, setShowCreate] = useState(false)
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [gradeLevel, setGradeLevel] = useState<number | null>(null)
   const [toEdit, setToEdit] = useState<SchoolClass | null>(null)
   const [toDelete, setToDelete] = useState<SchoolClass | null>(null)
   const { teacherName } = useDirectory()
 
-  // /classes has no server-side search parameter in the contract (unlike
-  // /students, /subjects, ...) — filter client-side instead. Class lists are
-  // inherently small (one row per section), so this is cheap and simpler
-  // than expanding the API contract for a list that never needs real
-  // pagination.
-  const query = useQuery({ queryKey: ['classes'], queryFn: () => ClassesApi.list({ page_size: 100 }) })
-  const filteredRows = useMemo(() => {
-    const items = query.data?.items ?? []
-    if (!search.trim()) return items
-    const term = search.trim().toLowerCase()
-    return items.filter((c) => c.name.toLowerCase().includes(term))
-  }, [query.data, search])
+  const query = useQuery({
+    queryKey: ['classes', page, gradeLevel, search],
+    queryFn: () => ClassesApi.list({
+      page,
+      page_size: 25,
+      grade_level: gradeLevel ?? undefined,
+      search: search.trim() || undefined,
+    }),
+  })
   const yearsQuery = useQuery({ queryKey: ['academic-years'], queryFn: () => AcademicYearsApi.list({ page_size: 50 }) })
   const enrollmentsQuery = useQuery({
     queryKey: ['enrollments-all'],
@@ -145,17 +146,39 @@ export function ClassesPage() {
 
       <div className="card">
         <div className="table-toolbar">
-          <input className="input" placeholder="ابحث باسم الفصل..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input
+            className="input"
+            placeholder="ابحث باسم الفصل..."
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value)
+              setPage(1)
+            }}
+          />
+          <select
+            className="input"
+            value={gradeLevel ?? ''}
+            onChange={(event) => {
+              setGradeLevel(event.target.value ? Number(event.target.value) : null)
+              setPage(1)
+            }}
+          >
+            <option value="">كل الصفوف</option>
+            {GRADE_LEVELS.map((level) => (
+              <option key={level} value={level}>{gradeLevelLabel(level)}</option>
+            ))}
+          </select>
         </div>
         <DataTable
           columns={columns}
-          rows={filteredRows}
+          rows={query.data?.items ?? []}
           rowKey={(c) => c.class_id}
           isLoading={query.isLoading}
-          emptyTitle={search.trim() ? 'لا توجد فصول مطابقة للبحث' : 'لا توجد فصول دراسية بعد'}
-          emptyHint={search.trim() ? undefined : 'أضف أول فصل دراسي للبدء في تسجيل الطلاب وربط المواد'}
+          emptyTitle={search.trim() || gradeLevel !== null ? 'لا توجد فصول مطابقة للتصفية' : 'لا توجد فصول دراسية بعد'}
+          emptyHint={search.trim() || gradeLevel !== null ? undefined : 'أضف أول فصل دراسي للبدء في تسجيل الطلاب وربط المواد'}
           onRowClick={(c) => navigate(`/classes/${c.class_id}`)}
         />
+        {query.data && <Pager meta={query.data.meta} onPageChange={setPage} />}
       </div>
 
       {showCreate && <ClassFormDrawer onClose={() => setShowCreate(false)} />}

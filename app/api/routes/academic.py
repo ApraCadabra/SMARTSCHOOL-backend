@@ -111,6 +111,8 @@ async def list_classes(
     page_size: Annotated[int, Query(ge=1, le=200)] = 50,
     academic_year_id: Annotated[int | None, Query(gt=0)] = None,
     teacher_id: Annotated[int | None, Query(gt=0)] = None,
+    grade_level: Annotated[int | None, Query(ge=1)] = None,
+    search: Annotated[str | None, Query(max_length=200)] = None,
     include_deleted: bool = False,
 ) -> PagedClasses:
     return await service.list_classes(
@@ -119,6 +121,8 @@ async def list_classes(
         page_size=page_size,
         academic_year_id=academic_year_id,
         teacher_id=teacher_id,
+        grade_level=grade_level,
+        search=search,
         include_deleted=include_deleted,
     )
 

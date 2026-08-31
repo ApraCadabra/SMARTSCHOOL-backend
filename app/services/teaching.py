@@ -45,6 +45,7 @@ class TeachingService:
         *,
         page: int,
         page_size: int,
+        grade_level: int | None,
         search: str | None,
         include_deleted: bool,
     ) -> PagedSubjects:
@@ -52,6 +53,7 @@ class TeachingService:
         rows, total = await self.teaching.list_subjects(
             offset=(page - 1) * page_size,
             limit=page_size,
+            grade_level=grade_level,
             search=search,
             include_deleted=include_deleted,
         )

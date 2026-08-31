@@ -6,7 +6,7 @@ import { AcademicYearsApi } from '@/api/endpoints'
 import type { AcademicYear } from '@/api/types'
 import { useAuth } from '@/auth/AuthContext'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { DataTable, type Column } from '@/components/ui/DataTable'
+import { DataTable, Pager, type Column } from '@/components/ui/DataTable'
 import { Drawer } from '@/components/ui/Drawer'
 import { Field } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -17,12 +17,16 @@ import { formatDate } from '@/lib/format'
 export function AcademicYearsPage() {
   const { can, isAdmin } = useAuth()
   const [showCreate, setShowCreate] = useState(false)
+  const [page, setPage] = useState(1)
   const [toEdit, setToEdit] = useState<AcademicYear | null>(null)
   const [toDelete, setToDelete] = useState<AcademicYear | null>(null)
   const { push } = useToast()
   const queryClient = useQueryClient()
 
-  const query = useQuery({ queryKey: ['academic-years'], queryFn: () => AcademicYearsApi.list({ page_size: 50 }) })
+  const query = useQuery({
+    queryKey: ['academic-years', page],
+    queryFn: () => AcademicYearsApi.list({ page, page_size: 25 }),
+  })
 
   const removeMutation = useMutation({
     mutationFn: (id: number) => AcademicYearsApi.remove(id),
@@ -71,13 +75,16 @@ export function AcademicYearsPage() {
         }
       />
 
-      <DataTable
-        columns={columns}
-        rows={query.data?.items ?? []}
-        rowKey={(y) => y.academic_year_id}
-        isLoading={query.isLoading}
-        emptyTitle="لا توجد أعوام دراسية بعد"
-      />
+      <div className="card">
+        <DataTable
+          columns={columns}
+          rows={query.data?.items ?? []}
+          rowKey={(y) => y.academic_year_id}
+          isLoading={query.isLoading}
+          emptyTitle="لا توجد أعوام دراسية بعد"
+        />
+        {query.data && <Pager meta={query.data.meta} onPageChange={setPage} />}
+      </div>
 
       {showCreate && <AcademicYearFormDrawer onClose={() => setShowCreate(false)} />}
       {toEdit && <AcademicYearFormDrawer year={toEdit} onClose={() => setToEdit(null)} />}

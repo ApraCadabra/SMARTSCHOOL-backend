@@ -435,6 +435,12 @@ components:
         type: integer
         format: int64
         minimum: 1
+    GradeLevelFilter:
+      name: grade_level
+      in: query
+      schema:
+        type: integer
+        minimum: 1
     ClassIdFilter:
       name: class_id
       in: query
@@ -825,6 +831,28 @@ components:
           type: integer
           format: int64
           minimum: 1
+    TeacherUserCreateRequest:
+      type: object
+      required:
+      - email
+      - password
+      - name
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        phone_number:
+          type: string
+          nullable: true
+          maxLength: 32
+        name:
+          type: string
+          maxLength: 150
     TeacherUpdateRequest:
       type: object
       required:
@@ -872,6 +900,28 @@ components:
           type: integer
           format: int64
           minimum: 1
+    GuardianUserCreateRequest:
+      type: object
+      required:
+      - email
+      - password
+      - name
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        phone_number:
+          type: string
+          nullable: true
+          maxLength: 32
+        name:
+          type: string
+          maxLength: 150
     GuardianUpdateRequest:
       type: object
       required:
@@ -3473,6 +3523,47 @@ paths:
       x-business-rules:
       - user_id must exist and be unique in Teacher.
       - The linked User must have the Teacher role (or equivalent configured teacher role).
+  /teachers/create-user:
+    post:
+      summary: Create a Teacher user account and profile together
+      tags:
+      - Teachers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeacherUserCreateRequest'
+      responses:
+        '201':
+          description: Created Teacher profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Teacher'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - bearerAuth: []
+      x-default-role-access:
+      - Admin
+      - Secretary
+      x-required-permissions:
+      - teachers.manage
+      x-transactional: true
+      x-business-rules:
+      - The account is assigned the configured Teacher role automatically.
+      - User and Teacher profile are created together or neither is persisted.
   /teachers/{teacher_id}:
     get:
       summary: Get teacher
@@ -3761,6 +3852,47 @@ paths:
       x-business-rules:
       - user_id must exist and be unique in Guardian.
       - The linked User must have the Guardian role (or equivalent configured guardian role).
+  /guardians/create-user:
+    post:
+      summary: Create a Guardian user account and profile together
+      tags:
+      - Guardians
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuardianUserCreateRequest'
+      responses:
+        '201':
+          description: Created Guardian profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Guardian'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - bearerAuth: []
+      x-default-role-access:
+      - Admin
+      - Secretary
+      x-required-permissions:
+      - guardians.manage
+      x-transactional: true
+      x-business-rules:
+      - The account is assigned the configured Guardian role automatically.
+      - User and Guardian profile are created together or neither is persisted.
   /guardians/{guardian_id}:
     get:
       summary: Get guardian
@@ -4662,6 +4794,8 @@ paths:
       - $ref: '#/components/parameters/PageSize'
       - $ref: '#/components/parameters/AcademicYearIdFilter'
       - $ref: '#/components/parameters/TeacherIdFilter'
+      - $ref: '#/components/parameters/GradeLevelFilter'
+      - $ref: '#/components/parameters/Search'
       - $ref: '#/components/parameters/IncludeDeleted'
       responses:
         '200':
@@ -4912,6 +5046,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Page'
       - $ref: '#/components/parameters/PageSize'
+      - $ref: '#/components/parameters/GradeLevelFilter'
       - $ref: '#/components/parameters/Search'
       - $ref: '#/components/parameters/IncludeDeleted'
       responses:

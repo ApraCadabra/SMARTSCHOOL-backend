@@ -122,6 +122,8 @@ class AcademicRepository:
         academic_year_id: int | None,
         supervisor_id: int | None,
         guardian_id: int | None,
+        grade_level: int | None,
+        search: str | None,
         include_deleted: bool,
     ) -> tuple[list[Class], int]:
         filters = [] if include_deleted else [Class.deleted_at.is_(None)]
@@ -129,6 +131,10 @@ class AcademicRepository:
             filters.append(Class.academic_year_id == academic_year_id)
         if supervisor_id is not None:
             filters.append(Class.supervisor_id == supervisor_id)
+        if grade_level is not None:
+            filters.append(Class.grade_level == grade_level)
+        if search:
+            filters.append(func.lower(Class.name).like(f"%{search.casefold()}%"))
         statement = select(Class).where(*filters)
         count_statement = select(func.count(func.distinct(Class.class_id))).where(*filters)
         if guardian_id is not None:

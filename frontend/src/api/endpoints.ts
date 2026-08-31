@@ -93,6 +93,8 @@ export const TeachersApi = {
   list: (params: ListParams = {}) => api.get<Paged<Teacher>>('/teachers', { params }).then((r) => r.data),
   get: (id: number) => api.get<Teacher>(`/teachers/${id}`).then((r) => r.data),
   create: (user_id: number) => api.post<Teacher>('/teachers', { user_id }).then((r) => r.data),
+  createUser: (data: { name: string; email: string; password: string; phone_number?: string | null }) =>
+    api.post<Teacher>('/teachers/create-user', data).then((r) => r.data),
   remove: (id: number) => api.delete(`/teachers/${id}`),
   restore: (id: number) => api.post<Teacher>(`/teachers/${id}/restore`).then((r) => r.data),
   availability: (id: number, day_id?: number) =>
@@ -109,6 +111,8 @@ export const GuardiansApi = {
   list: (params: ListParams = {}) => api.get<Paged<Guardian>>('/guardians', { params }).then((r) => r.data),
   get: (id: number) => api.get<Guardian>(`/guardians/${id}`).then((r) => r.data),
   create: (user_id: number) => api.post<Guardian>('/guardians', { user_id }).then((r) => r.data),
+  createUser: (data: { name: string; email: string; password: string; phone_number?: string | null }) =>
+    api.post<Guardian>('/guardians/create-user', data).then((r) => r.data),
   remove: (id: number) => api.delete(`/guardians/${id}`),
   restore: (id: number) => api.post<Guardian>(`/guardians/${id}/restore`).then((r) => r.data),
   myStudents: () => api.get<Student[]>('/guardians/me/students').then((r) => r.data),
