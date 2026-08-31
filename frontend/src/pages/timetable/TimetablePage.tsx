@@ -5,6 +5,7 @@ import { extractApiError } from '@/api/client'
 import { AcademicYearsApi, ClassesApi, ClassSubjectsApi, DaysApi, SessionsApi, TimetableApi } from '@/api/endpoints'
 import type { ClassSubject, SchoolClass, SchoolDay, Session, TimetableConflict, TimetableEntry, WeekDay } from '@/api/types'
 import { useAuth } from '@/auth/AuthContext'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Drawer } from '@/components/ui/Drawer'
 import { Field } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -46,6 +47,11 @@ export function TimetablePage() {
 
 const GENERATE_ERROR_LABELS: Record<string, string> = {
   CURRENT_ACADEMIC_YEAR_NOT_FOUND: 'لا يوجد عام دراسي بعد.',
+}
+
+const ENTRY_ERROR_LABELS: Record<string, string> = {
+  TIMETABLE_SLOT_CONFLICT: 'هذا الفصل أو هذا المعلم لديه حصة أخرى مجدولة بالفعل في نفس الموعد.',
+  TEACHER_UNAVAILABLE: 'المعلم المسؤول عن هذه المادة غير متاح للتدريس في هذا الموعد — يمكن تعديل أوقات توفّره من صفحة المعلمين.',
 }
 
 function GridTab() {
@@ -397,7 +403,7 @@ function GridTab() {
                       const entries = session ? draftEntries.filter((t) => t.session_id === session.session_id) : []
                       return (
                         <td key={d.day_id}>
-                          {entries.length === 0 && <span className="muted">—</span>}
+                          {entries.length === 0 && !canManage && <span className="muted">—</span>}
                           {entries.map((e) => (
                             <button
                               key={e.timetable_id}
@@ -412,6 +418,11 @@ function GridTab() {
                               {classSubjectLabel(e.class_subject_id)}
                             </button>
                           ))}
+                          {canManage && session && (
+                            <button className="icon-btn" title="إضافة حصة هنا" onClick={() => setToAdd(session)}>
+                              <Icon name="plus" width={12} height={12} />
+                            </button>
+                          )}
                         </td>
                       )
                     })}
@@ -421,6 +432,37 @@ function GridTab() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {toAdd && (
+        <TimetableEntryDrawer
+          session={toAdd}
+          sessions={sessions}
+          days={sortedDays}
+          onClose={() => setToAdd(null)}
+        />
+      )}
+
+      {toEdit && (
+        <TimetableEntryDrawer
+          entry={toEdit}
+          session={sessions.find((s) => s.session_id === toEdit.session_id) ?? null}
+          initialClassSubjectLabel={classSubjectLabel(toEdit.class_subject_id)}
+          sessions={sessions}
+          days={sortedDays}
+          onClose={() => setToEdit(null)}
+        />
+      )}
+
+      {toRemove && (
+        <ConfirmDialog
+          title="حذف الحصة من الجدول"
+          message={`سيتم حذف حصة "${classSubjectLabel(toRemove.class_subject_id)}" من الجدول الدراسي.`}
+          danger
+          busy={removeEntryMutation.isPending}
+          onConfirm={() => removeEntryMutation.mutate(toRemove.timetable_id)}
+          onCancel={() => setToRemove(null)}
+        />
       )}
     </div>
   )
