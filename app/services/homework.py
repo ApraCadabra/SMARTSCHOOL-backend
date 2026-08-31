@@ -17,6 +17,7 @@ from app.schemas.homework import HomeworkCreateRequest, HomeworkUpdateRequest
 from app.schemas.page import PagedHomeworks, PagedStudentHomeworks
 from app.schemas.studentHomework import StudentHomeworkUpdateRequest
 from app.services.auth import Principal
+from app.services.notifications import NotificationService
 from app.services.pagination import pagination_meta
 
 
@@ -30,6 +31,7 @@ class HomeworkService:
         self.homework = HomeworkRepository(session)
         self.people = PeopleRepository(session)
         self.teaching = TeachingRepository(session)
+        self.notifications = NotificationService(session)
 
     async def list_homework(
         self,
@@ -91,6 +93,7 @@ class HomeworkService:
             homework.homework_id,
             [student.student_id for student in students],
         )
+        await self.notifications.notify_homework(homework, class_subject, updated=False)
         await self._audit(
             "HOMEWORK_CREATED",
             actor,
@@ -142,6 +145,8 @@ class HomeworkService:
                 changes[field_name] = {"old": str(getattr(homework, field_name)), "new": str(value)}
                 setattr(homework, field_name, value)
         await self.session.flush()
+        if "date" in changes:
+            await self.notifications.notify_homework(homework, next_class_subject, updated=True)
         await self._audit(
             "HOMEWORK_UPDATED",
             actor,

@@ -12,6 +12,27 @@ export interface Paged<T> {
   items: T[]
 }
 
+export type NotificationType =
+  | 'HOMEWORK_CREATED'
+  | 'HOMEWORK_UPDATED'
+  | 'STUDENT_GRADE_CREATED'
+  | 'STUDENT_GRADE_UPDATED'
+  | 'EXAM_CREATED'
+  | 'EXAM_UPDATED'
+  | 'TIMETABLE_CHANGED'
+
+export interface Notification {
+  notification_id: number
+  recipient_user_id: number
+  type: NotificationType
+  payload: Record<string, unknown>
+  resource_type: string | null
+  resource_id: number | null
+  destination: string | null
+  read_at: string | null
+  created_at: string
+}
+
 export interface ApiError {
   statusCode: number
   message: string

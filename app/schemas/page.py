@@ -12,6 +12,7 @@ from app.schemas.grade import Grade
 from app.schemas.guardian import Guardian
 from app.schemas.homework import Homework
 from app.schemas.log import AuditLog
+from app.schemas.notification import Notification
 from app.schemas.pagination import PaginatedEnvelope
 from app.schemas.permission import Permission
 from app.schemas.role import Role
@@ -98,6 +99,10 @@ class PagedAttachments(PaginatedEnvelope[Attachment]):
 
 
 class PagedAuditLogs(PaginatedEnvelope[AuditLog]):
+    pass
+
+
+class PagedNotifications(PaginatedEnvelope[Notification]):
     pass
 
 

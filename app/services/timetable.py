@@ -2,6 +2,7 @@
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+from hashlib import sha256
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +28,7 @@ from app.schemas.timetable import (
     TimetableValidationResult,
 )
 from app.services.auth import Principal
+from app.services.notifications import NotificationService
 from app.services.pagination import pagination_meta
 
 MAX_SUBJECT_SESSIONS_PER_DAY = 2
@@ -49,6 +51,7 @@ class TimetableService:
         self.people = PeopleRepository(session)
         self.teaching = TeachingRepository(session)
         self.timetable = TimetableRepository(session)
+        self.notifications = NotificationService(session)
 
     async def list_timetable(
         self,
@@ -97,6 +100,11 @@ class TimetableService:
             raise ConflictError(
                 "Timetable entry already exists", code="TIMETABLE_CONFLICT"
             ) from exc
+        await self.notifications.notify_timetable_change(
+            {class_subject.class_subject_id},
+            actor_user_id=actor.user.user_id,
+            operation_key=self._operation_key("created", [entry.timetable_id]),
+        )
         await self._audit("TIMETABLE_CREATED", actor, entry.timetable_id)
         return entry
 
@@ -132,6 +140,14 @@ class TimetableService:
             raise ConflictError(
                 "Timetable entry already exists", code="TIMETABLE_CONFLICT"
             ) from exc
+        if changes:
+            await self.notifications.notify_timetable_change(
+                {class_subject.class_subject_id},
+                actor_user_id=actor.user.user_id,
+                operation_key=self._operation_key(
+                    "updated", [entry.timetable_id, entry.session_id, entry.class_subject_id]
+                ),
+            )
         await self._audit("TIMETABLE_UPDATED", actor, entry.timetable_id, {"changes": changes})
         return entry
 
@@ -139,7 +155,13 @@ class TimetableService:
         entry = await self.timetable.get_timetable(timetable_id, for_update=True)
         if entry is None:
             raise NotFoundError("Timetable entry not found", code="TIMETABLE_NOT_FOUND")
+        class_subject_id = entry.class_subject_id
         await self.timetable.delete_timetable(entry)
+        await self.notifications.notify_timetable_change(
+            {class_subject_id},
+            actor_user_id=actor.user.user_id,
+            operation_key=self._operation_key("deleted", [timetable_id]),
+        )
         await self._audit("TIMETABLE_DELETED", actor, timetable_id)
 
     async def commit_timetable_draft(
@@ -166,6 +188,11 @@ class TimetableService:
         if conflicts:
             return TimetableCommitResult(valid=False, entries=[], conflicts=conflicts)
 
+        changed_class_subject_ids = {
+            entries_by_id[timetable_id].class_subject_id
+            for timetable_id, session_id in requested_sessions.items()
+            if entries_by_id[timetable_id].session_id != session_id
+        }
         for timetable_id, session_id in requested_sessions.items():
             entries_by_id[timetable_id].session_id = session_id
         try:
@@ -175,6 +202,19 @@ class TimetableService:
                 "Timetable changes conflict with the current timetable",
                 code="TIMETABLE_CONFLICT",
             ) from exc
+        if changed_class_subject_ids:
+            await self.notifications.notify_timetable_change(
+                changed_class_subject_ids,
+                actor_user_id=actor.user.user_id,
+                operation_key=self._operation_key(
+                    "draft",
+                    [
+                        value
+                        for timetable_id, session_id in sorted(requested_sessions.items())
+                        for value in (timetable_id, session_id)
+                    ],
+                ),
+            )
         await self._audit(
             "TIMETABLE_DRAFT_COMMITTED",
             actor,
@@ -227,6 +267,18 @@ class TimetableService:
                     "entry_count": len(entries),
                     "replacement": True,
                 },
+            )
+            await self.notifications.notify_timetable_change(
+                {plan.class_subject.class_subject_id for plan in planned},
+                actor_user_id=actor.user.user_id,
+                operation_key=self._operation_key(
+                    "generated",
+                    [
+                        value
+                        for plan in planned
+                        for value in (plan.session.session_id, plan.class_subject.class_subject_id)
+                    ],
+                ),
             )
             return TimetableGenerationResult(valid=True, entries=entries, conflicts=[])
 
@@ -480,3 +532,8 @@ class TimetableService:
             foreign_key_id=foreign_key_id,
             details=details,
         )
+
+    @staticmethod
+    def _operation_key(prefix: str, values: list[int]) -> str:
+        digest = sha256(",".join(str(value) for value in values).encode()).hexdigest()
+        return f"{prefix}:{digest}"

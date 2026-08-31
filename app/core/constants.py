@@ -24,6 +24,18 @@ class AttendanceStatus(StrEnum):
     LATE = "LATE"
 
 
+class NotificationType(StrEnum):
+    """Stable event identifiers used by the notification subsystem."""
+
+    HOMEWORK_CREATED = "HOMEWORK_CREATED"
+    HOMEWORK_UPDATED = "HOMEWORK_UPDATED"
+    STUDENT_GRADE_CREATED = "STUDENT_GRADE_CREATED"
+    STUDENT_GRADE_UPDATED = "STUDENT_GRADE_UPDATED"
+    EXAM_CREATED = "EXAM_CREATED"
+    EXAM_UPDATED = "EXAM_UPDATED"
+    TIMETABLE_CHANGED = "TIMETABLE_CHANGED"
+
+
 PERMISSION_CATALOG = (
     "users.read",
     "users.manage",

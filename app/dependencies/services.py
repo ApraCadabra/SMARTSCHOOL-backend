@@ -16,6 +16,7 @@ from app.services.auth import AuthService
 from app.services.grading import GradingService
 from app.services.homework import HomeworkService
 from app.services.imports import ImportService
+from app.services.notifications import NotificationService
 from app.services.people import PeopleService
 from app.services.rbac import RBACService
 from app.services.teaching import TeachingService
@@ -70,6 +71,10 @@ def get_attendance_service(session: DatabaseSession) -> AttendanceService:
 
 def get_homework_service(session: DatabaseSession) -> HomeworkService:
     return HomeworkService(session)
+
+
+def get_notification_service(session: DatabaseSession) -> NotificationService:
+    return NotificationService(session)
 
 
 def get_grading_service(session: DatabaseSession) -> GradingService:

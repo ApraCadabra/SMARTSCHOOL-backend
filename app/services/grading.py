@@ -22,6 +22,7 @@ from app.schemas.studentGrade import (
     StudentGradeUpdateRequest,
 )
 from app.services.auth import Principal
+from app.services.notifications import NotificationService
 from app.services.pagination import pagination_meta
 
 
@@ -35,6 +36,7 @@ class GradingService:
         self.grading = GradingRepository(session)
         self.people = PeopleRepository(session)
         self.teaching = TeachingRepository(session)
+        self.notifications = NotificationService(session)
 
     async def list_grades(
         self,
@@ -237,6 +239,8 @@ class GradingService:
             raise ConflictError(
                 "Student grade already exists", code="STUDENT_GRADE_CONFLICT"
             ) from exc
+        result.grade = grade
+        await self.notifications.notify_student_grade(result, updated=False)
         await self._audit("STUDENT_GRADE_CREATED", actor, "student_grades", result.student_grade_id)
         return result
 
@@ -274,19 +278,24 @@ class GradingService:
                     raise ConflictError(
                         "Student grade already exists", code="STUDENT_GRADE_CONFLICT"
                     ) from exc
+                existing.grade = grade
+                await self.notifications.notify_student_grade(existing, updated=False)
                 await self._audit(
                     "STUDENT_GRADE_CREATED", actor, "student_grades", existing.student_grade_id
                 )
             else:
                 previous = existing.value
                 existing.value = row.value
-                await self._audit(
-                    "STUDENT_GRADE_UPDATED",
-                    actor,
-                    "student_grades",
-                    existing.student_grade_id,
-                    {"old_value": str(previous), "new_value": str(row.value)},
-                )
+                if previous != row.value:
+                    await self.session.flush()
+                    await self.notifications.notify_student_grade(existing, updated=True)
+                    await self._audit(
+                        "STUDENT_GRADE_UPDATED",
+                        actor,
+                        "student_grades",
+                        existing.student_grade_id,
+                        {"old_value": str(previous), "new_value": str(row.value)},
+                    )
             saved.append(existing)
         return saved
 
@@ -326,6 +335,8 @@ class GradingService:
             raise ConflictError(
                 "Student grade already exists", code="STUDENT_GRADE_CONFLICT"
             ) from exc
+        if changes:
+            await self.notifications.notify_student_grade(result, updated=True)
         await self._audit(
             "STUDENT_GRADE_UPDATED",
             actor,
@@ -442,6 +453,8 @@ class GradingService:
                 academic_year_id=academic_year.academic_year_id,
             )
         )
+        exam.grade = grade
+        await self.notifications.notify_exam(exam, updated=False)
         await self._audit("EXAM_CREATED", actor, "exams", exam.exam_id)
         return exam
 
@@ -455,7 +468,7 @@ class GradingService:
             if "academic_year_id" in data.model_fields_set
             else exam.academic_year_id
         )
-        await self._get_active_grade(next_grade_id, for_update=True)
+        next_grade = await self._get_active_grade(next_grade_id, for_update=True)
         year = await self._get_academic_year(next_year_id, for_update=True)
         next_date = data.date if "date" in data.model_fields_set else exam.date
         self._validate_exam_date(next_date, year.start_date, year.end_date)
@@ -470,6 +483,9 @@ class GradingService:
                 changes[field_name] = {"old": str(getattr(exam, field_name)), "new": str(value)}
                 setattr(exam, field_name, value)
         await self.session.flush()
+        if changes:
+            exam.grade = next_grade
+            await self.notifications.notify_exam(exam, updated=True)
         await self._audit("EXAM_UPDATED", actor, "exams", exam.exam_id, {"changes": changes})
         return exam
 
