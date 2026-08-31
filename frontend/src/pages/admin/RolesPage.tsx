@@ -49,6 +49,7 @@ export function RolesPage() {
   }, [savedIds])
 
   const isDirty = checked.size !== savedIds.size || [...checked].some((id) => !savedIds.has(id))
+  const selectedRoleIsCurrentUsersRole = selectedRole?.role_id === me?.role.role_id
 
   const saveMutation = useMutation({
     mutationFn: () => RolesApi.replacePermissions(selectedRole!.role_id, Array.from(checked)),
@@ -60,6 +61,7 @@ export function RolesPage() {
   })
 
   function toggle(id: number) {
+    if (selectedRoleIsCurrentUsersRole) return
     setChecked((prev) => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
@@ -69,6 +71,7 @@ export function RolesPage() {
   }
 
   function toggleGroup(groupIds: number[], enable: boolean) {
+    if (selectedRoleIsCurrentUsersRole) return
     setChecked((prev) => {
       const next = new Set(prev)
       for (const id of groupIds) {
@@ -170,7 +173,7 @@ export function RolesPage() {
                   />
                   تعديل اللون
                 </button>
-                <button className="btn btn--primary btn--sm" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !isDirty}>
+                <button className="btn btn--primary btn--sm" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !isDirty || selectedRoleIsCurrentUsersRole}>
                   <Icon name="check" width={14} height={14} />
                   {saveMutation.isPending ? 'جارٍ الحفظ...' : 'حفظ الصلاحيات'}
                 </button>
@@ -191,7 +194,7 @@ export function RolesPage() {
                         {enabledCount}/{groupIds.length}
                       </span>
                     </h2>
-                    <button className="btn btn--ghost btn--sm" onClick={() => toggleGroup(groupIds, !allEnabled)}>
+                    <button className="btn btn--ghost btn--sm" onClick={() => toggleGroup(groupIds, !allEnabled)} disabled={selectedRoleIsCurrentUsersRole}>
                       {allEnabled ? 'إلغاء تحديد الكل' : 'تحديد الكل'}
                     </button>
                   </div>
@@ -204,7 +207,7 @@ export function RolesPage() {
                       if (!id) return null
                       return (
                         <label key={item.name} className="checkbox-row" style={{ alignItems: 'flex-start' }}>
-                          <input type="checkbox" checked={checked.has(id)} onChange={() => toggle(id)} style={{ marginTop: 3 }} />
+                          <input type="checkbox" checked={checked.has(id)} onChange={() => toggle(id)} disabled={selectedRoleIsCurrentUsersRole} style={{ marginTop: 3 }} />
                           <span>
                             <span style={{ display: 'block', fontWeight: 600 }}>{item.label}</span>
                             {item.hint && (

@@ -13,10 +13,12 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { useToast } from '@/components/ui/Toast'
 import { Icon } from '@/icons/Icon'
 import { roleDisplayName } from '@/lib/permissionLabels'
+import { useAuth } from '@/auth/AuthContext'
 
 const USERS_PAGE_SIZE = 25
 
 export function UsersPage() {
+  const { me } = useAuth()
   const [showCreate, setShowCreate] = useState(false)
   const [toEdit, setToEdit] = useState<User | null>(null)
   const [toDelete, setToDelete] = useState<User | null>(null)
@@ -89,7 +91,12 @@ export function UsersPage() {
               <button className="icon-btn" title="تعديل" onClick={() => setToEdit(u)}>
                 <Icon name="edit" width={14} height={14} />
               </button>
-              <button className="icon-btn" title="حذف" onClick={() => setToDelete(u)}>
+              <button
+                className="icon-btn"
+                title={u.user_id === me?.user.user_id ? 'لا يمكنك حذف حسابك' : 'حذف'}
+                disabled={u.user_id === me?.user.user_id}
+                onClick={() => setToDelete(u)}
+              >
                 <Icon name="trash" width={14} height={14} className="text-danger" />
               </button>
             </>

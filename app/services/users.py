@@ -139,6 +139,11 @@ class UserService:
         return user
 
     async def soft_delete(self, user_id: int, actor: Principal) -> None:
+        if user_id == actor.user.user_id:
+            raise ForbiddenError(
+                "Users cannot delete their own account",
+                code="SELF_DELETION_FORBIDDEN",
+            )
         user = await self.users.get(user_id, for_update=True)
         if user is None:
             raise NotFoundError("User not found", code="USER_NOT_FOUND")

@@ -9,12 +9,16 @@ from app.api.router import api_router
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
-from app.db.session import engine
+from app.db.session import async_session_maker, engine
+from app.services.required_roles import RequiredRoleService
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Release application resources during shutdown."""
+    """Provision built-in roles and release application resources at shutdown."""
+    async with async_session_maker() as session:
+        await RequiredRoleService(session, get_settings()).ensure_roles()
+        await session.commit()
     yield
     await engine.dispose()
 

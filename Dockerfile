@@ -23,7 +23,7 @@ RUN useradd --create-home --uid 1000 appuser \
     && chown -R appuser:appuser /app
 
 COPY --chown=appuser:appuser docker/entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh
 
 USER appuser
 
