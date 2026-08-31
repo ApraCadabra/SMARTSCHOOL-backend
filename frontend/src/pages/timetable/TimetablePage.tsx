@@ -64,6 +64,9 @@ function GridTab() {
   const [classFilter, setClassFilter] = useState<SearchOption | null>(null)
   const [selectedTimetableIds, setSelectedTimetableIds] = useState<number[]>([])
   const [draftSessions, setDraftSessions] = useState<Record<number, number>>({})
+  const [toAdd, setToAdd] = useState<Session | null>(null)
+  const [toEdit, setToEdit] = useState<TimetableEntry | null>(null)
+  const [toRemove, setToRemove] = useState<TimetableEntry | null>(null)
   const canManage = isAdmin || can('timetable.manage')
 
   const daysQuery = useQuery({ queryKey: ['days'], queryFn: () => DaysApi.list() })
@@ -137,6 +140,45 @@ function GridTab() {
     onError: (err) => push(extractApiError(err).message, 'danger'),
   })
 
+  const handleEntryError = (err: unknown) => {
+    const apiError = extractApiError(err)
+    push((apiError.code && ENTRY_ERROR_LABELS[apiError.code]) || apiError.message, 'danger')
+  }
+  const createEntryMutation = useMutation({
+    mutationFn: (data: { session_id: number; class_subject_id: number }) => TimetableApi.create(data),
+    onSuccess: () => {
+      setToAdd(null)
+      queryClient.invalidateQueries({ queryKey: ['timetable'] })
+      queryClient.invalidateQueries({ queryKey: ['timetable-validation'] })
+      push('تمت إضافة الحصة إلى الجدول', 'success')
+    },
+    onError: handleEntryError,
+  })
+  const updateEntryMutation = useMutation({
+    mutationFn: (data: { id: number; session_id: number; class_subject_id: number }) =>
+      TimetableApi.update(data.id, {
+        session_id: data.session_id,
+        class_subject_id: data.class_subject_id,
+      }),
+    onSuccess: () => {
+      setToEdit(null)
+      queryClient.invalidateQueries({ queryKey: ['timetable'] })
+      queryClient.invalidateQueries({ queryKey: ['timetable-validation'] })
+      push('تم تحديث حصة الجدول', 'success')
+    },
+    onError: handleEntryError,
+  })
+  const removeEntryMutation = useMutation({
+    mutationFn: (id: number) => TimetableApi.remove(id),
+    onSuccess: () => {
+      setToRemove(null)
+      queryClient.invalidateQueries({ queryKey: ['timetable'] })
+      queryClient.invalidateQueries({ queryKey: ['timetable-validation'] })
+      push('تم حذف الحصة من الجدول', 'success')
+    },
+    onError: handleEntryError,
+  })
+
   const days = daysQuery.data ?? []
   const sessions = sessionsQuery.data?.items ?? [];
   const sortedDays = [...days].sort((a, b) => WEEK_ORDER.indexOf(a.day) - WEEK_ORDER.indexOf(b.day))
@@ -166,6 +208,7 @@ function GridTab() {
     session_id,
   }))
   const persistedConflicts = validationQuery.data?.conflicts ?? []
+  const entryMutationPending = createEntryMutation.isPending || updateEntryMutation.isPending || removeEntryMutation.isPending
 
   function selectForSwap(timetableId: number) {
     if (selectedTimetableIds.includes(timetableId)) {
@@ -403,23 +446,33 @@ function GridTab() {
                       const entries = session ? draftEntries.filter((t) => t.session_id === session.session_id) : []
                       return (
                         <td key={d.day_id}>
-                          {entries.length === 0 && !canManage && <span className="muted">—</span>}
+                          {entries.length === 0 && <span className="muted">—</span>}
                           {entries.map((e) => (
-                            <button
-                              key={e.timetable_id}
-                              type="button"
-                              className={`badge badge--info timetable-entry-button${selectedTimetableIds.includes(e.timetable_id) ? ' selected' : ''}`}
-                              style={{ marginBottom: 4 }}
-                              disabled={!canManage || commitMutation.isPending}
-                              onClick={() => selectForSwap(e.timetable_id)}
-                              aria-pressed={selectedTimetableIds.includes(e.timetable_id)}
-                              title={canManage ? 'انقر لاختيار هذه الحصة للتبديل' : undefined}
-                            >
-                              {classSubjectLabel(e.class_subject_id)}
-                            </button>
+                            <div key={e.timetable_id} style={{ display: 'flex', alignItems: 'center', gap: 2, marginBottom: 4 }}>
+                              <button
+                                type="button"
+                                className={`badge badge--info timetable-entry-button${selectedTimetableIds.includes(e.timetable_id) ? ' selected' : ''}`}
+                                disabled={!canManage || commitMutation.isPending || entryMutationPending}
+                                onClick={() => selectForSwap(e.timetable_id)}
+                                aria-pressed={selectedTimetableIds.includes(e.timetable_id)}
+                                title={canManage ? 'انقر لاختيار هذه الحصة للتبديل' : undefined}
+                              >
+                                {classSubjectLabel(e.class_subject_id)}
+                              </button>
+                              {canManage && (
+                                <>
+                                  <button className="icon-btn" title="تعديل الحصة" disabled={entryMutationPending} onClick={() => setToEdit(e)}>
+                                    <Icon name="edit" width={12} height={12} />
+                                  </button>
+                                  <button className="icon-btn" title="حذف الحصة" disabled={entryMutationPending} onClick={() => setToRemove(e)}>
+                                    <Icon name="trash" width={12} height={12} className="text-danger" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
                           ))}
                           {canManage && session && (
-                            <button className="icon-btn" title="إضافة حصة هنا" onClick={() => setToAdd(session)}>
+                            <button className="icon-btn" title="إضافة حصة هنا" disabled={entryMutationPending} onClick={() => setToAdd(session)}>
                               <Icon name="plus" width={12} height={12} />
                             </button>
                           )}
@@ -436,9 +489,13 @@ function GridTab() {
 
       {toAdd && (
         <TimetableEntryDrawer
-          session={toAdd}
+          initialSessionId={toAdd.session_id}
           sessions={sessions}
           days={sortedDays}
+          classSubjects={classSubjectsQuery.data ?? []}
+          classSubjectLabel={classSubjectLabel}
+          busy={createEntryMutation.isPending}
+          onSave={(data) => createEntryMutation.mutate(data)}
           onClose={() => setToAdd(null)}
         />
       )}
@@ -446,10 +503,13 @@ function GridTab() {
       {toEdit && (
         <TimetableEntryDrawer
           entry={toEdit}
-          session={sessions.find((s) => s.session_id === toEdit.session_id) ?? null}
-          initialClassSubjectLabel={classSubjectLabel(toEdit.class_subject_id)}
+          initialSessionId={toEdit.session_id}
           sessions={sessions}
           days={sortedDays}
+          classSubjects={classSubjectsQuery.data ?? []}
+          classSubjectLabel={classSubjectLabel}
+          busy={updateEntryMutation.isPending}
+          onSave={(data) => updateEntryMutation.mutate({ id: toEdit.timetable_id, ...data })}
           onClose={() => setToEdit(null)}
         />
       )}
@@ -465,6 +525,72 @@ function GridTab() {
         />
       )}
     </div>
+  )
+}
+
+function TimetableEntryDrawer({
+  entry,
+  initialSessionId,
+  sessions,
+  days,
+  classSubjects,
+  classSubjectLabel,
+  busy,
+  onSave,
+  onClose,
+}: {
+  entry?: TimetableEntry
+  initialSessionId: number
+  sessions: Session[]
+  days: SchoolDay[]
+  classSubjects: ClassSubject[]
+  classSubjectLabel: (id: number) => string
+  busy: boolean
+  onSave: (data: { session_id: number; class_subject_id: number }) => void
+  onClose: () => void
+}) {
+  const [sessionId, setSessionId] = useState(initialSessionId)
+  const [classSubjectId, setClassSubjectId] = useState(entry?.class_subject_id ?? classSubjects[0]?.class_subject_id ?? 0)
+  const dayById = new Map(days.map((day) => [day.day_id, day.day]))
+  const canSave = sessionId > 0 && classSubjectId > 0
+
+  return (
+    <Drawer
+      title={entry ? 'تعديل حصة جدول' : 'إضافة حصة إلى الجدول'}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn btn--secondary" onClick={onClose} disabled={busy}>إلغاء</button>
+          <button
+            className="btn btn--primary"
+            disabled={busy || !canSave}
+            onClick={() => onSave({ session_id: sessionId, class_subject_id: classSubjectId })}
+          >
+            {busy ? 'جارٍ الحفظ...' : 'حفظ'}
+          </button>
+        </>
+      }
+    >
+      <Field label="الحصة الزمنية">
+        <select className="input" value={sessionId} onChange={(event) => setSessionId(Number(event.target.value))}>
+          {sessions.map((session) => (
+            <option key={session.session_id} value={session.session_id}>
+              {weekdayLabel(dayById.get(session.day_id) ?? 'SUNDAY')} · {formatTime(session.start_time)}–{formatTime(session.end_time)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="المادة والفصل">
+        <select className="input" value={classSubjectId} onChange={(event) => setClassSubjectId(Number(event.target.value))}>
+          {classSubjects.length === 0 && <option value={0}>لا توجد مواد مرتبطة بفصول بعد</option>}
+          {classSubjects.map((classSubject) => (
+            <option key={classSubject.class_subject_id} value={classSubject.class_subject_id}>
+              {classSubjectLabel(classSubject.class_subject_id)}
+            </option>
+          ))}
+        </select>
+      </Field>
+    </Drawer>
   )
 }
 
