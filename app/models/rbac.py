@@ -36,6 +36,9 @@ class Role(Base):
 
     role_id: Mapped[int] = mapped_column(BIGINT, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String(50), nullable=False)
+    color: Mapped[str] = mapped_column(
+        String(7), nullable=False, server_default="#2E7D32", default="#2E7D32"
+    )
 
     permissions: Mapped[list["Permission"]] = relationship(
         secondary="permission_matrix",

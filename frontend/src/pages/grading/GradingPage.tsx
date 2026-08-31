@@ -15,11 +15,13 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { SearchSelect, type SearchOption } from '@/components/ui/SearchSelect'
 import { useToast } from '@/components/ui/Toast'
 import { Icon } from '@/icons/Icon'
-import { formatDate, todayIso } from '@/lib/format'
-import { loadAcademicYearOptions, loadGradeComponentOptions, loadStudentOptions, loadSubjectOptions } from '@/lib/pickers'
+import { formatDate, gradeLevelLabel, todayIso } from '@/lib/format'
+import { loadAcademicYearOptions, loadClassOptions, loadGradeComponentOptions, loadGradingSubjectOptions, loadStudentOptions } from '@/lib/pickers'
 import { useDirectory } from '@/lib/useDirectory'
 
 type Tab = 'components' | 'entries' | 'exams'
+
+const GRADE_LEVELS = Array.from({ length: 12 }, (_, index) => index + 1)
 
 export function GradingPage() {
   const [tab, setTab] = useState<Tab>('components')
@@ -51,15 +53,23 @@ function ComponentsTab() {
   const { can, isAdmin } = useAuth()
   const { push } = useToast()
   const queryClient = useQueryClient()
-  const { subjectName } = useDirectory()
+  const { subjectNameWithGrade } = useDirectory()
   const [showCreate, setShowCreate] = useState(false)
   const [page, setPage] = useState(1)
+  const [gradeLevel, setGradeLevel] = useState<number | null>(null)
+  const [subjectFilter, setSubjectFilter] = useState<SearchOption | null>(null)
   const [toEdit, setToEdit] = useState<GradeComponent | null>(null)
   const [toDelete, setToDelete] = useState<GradeComponent | null>(null)
   const canManage = isAdmin || can('grades.manage')
   const query = useQuery({
-    queryKey: ['grade-components', page],
-    queryFn: () => GradesApi.list({ page, page_size: 25 }),
+    queryKey: ['grade-components', page, gradeLevel, subjectFilter?.value],
+    queryFn: () =>
+      GradesApi.list({
+        page,
+        page_size: 25,
+        grade_level: gradeLevel ?? undefined,
+        subject_id: subjectFilter?.value,
+      }),
   })
 
   const removeMutation = useMutation({
@@ -74,7 +84,7 @@ function ComponentsTab() {
 
   const columns: Column<GradeComponent>[] = [
     { key: 'name', header: 'المكوّن', render: (g) => <strong>{g.name}</strong> },
-    { key: 'subject', header: 'المادة', render: (g) => subjectName(g.subject_id) },
+    { key: 'subject', header: 'المادة', render: (g) => subjectNameWithGrade(g.subject_id) },
     { key: 'value', header: 'الدرجة القصوى', render: (g) => <span className="mono-num">{g.value}</span> },
     {
       key: 'actions',
@@ -104,6 +114,41 @@ function ComponentsTab() {
           </button>
         )}
       </div>
+      <div className="card" style={{ marginBottom: 12 }}>
+        <div className="card__body" style={{ display: 'flex', gap: 10, alignItems: 'end', flexWrap: 'wrap' }}>
+          <div style={{ width: 220 }}>
+            <Field label="المستوى الدراسي">
+              <select
+                className="input"
+                value={gradeLevel ?? ''}
+                onChange={(event) => {
+                  setGradeLevel(event.target.value ? Number(event.target.value) : null)
+                  setSubjectFilter(null)
+                  setPage(1)
+                }}
+              >
+                <option value="">كل الصفوف</option>
+                {GRADE_LEVELS.map((level) => (
+                  <option key={level} value={level}>{gradeLevelLabel(level)}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <div style={{ width: 240 }}>
+            <Field label="المادة الدراسية">
+              <SearchSelect
+                value={subjectFilter}
+                onChange={(value) => {
+                  setSubjectFilter(value)
+                  setPage(1)
+                }}
+                loadOptions={(query, pickerPage) => loadGradingSubjectOptions(query, pickerPage, gradeLevel ?? undefined)}
+                placeholder="كل المواد"
+              />
+            </Field>
+          </div>
+        </div>
+      </div>
       <div className="card">
         <DataTable columns={columns} rows={query.data?.items ?? []} rowKey={(g) => g.grade_id} isLoading={query.isLoading} emptyTitle="لا توجد مكوّنات تقييم بعد" emptyHint="مثال: امتحان نصفي، مشاركة صفية، واجبات" />
         {query.data && <Pager meta={query.data.meta} onPageChange={setPage} />}
@@ -113,7 +158,7 @@ function ComponentsTab() {
       {toEdit && (
         <ComponentFormDrawer
           component={toEdit}
-          initialSubjectLabel={subjectName(toEdit.subject_id)}
+          initialSubjectLabel={subjectNameWithGrade(toEdit.subject_id)}
           onClose={() => setToEdit(null)}
         />
       )}
@@ -181,7 +226,7 @@ function ComponentFormDrawer({
     >
       {error && <div className="banner banner--danger">{error}</div>}
       <Field label="المادة الدراسية">
-        <SearchSelect value={subject} onChange={setSubject} loadOptions={loadSubjectOptions} placeholder="اختر المادة" />
+        <SearchSelect value={subject} onChange={setSubject} loadOptions={loadGradingSubjectOptions} placeholder="اختر المادة" />
       </Field>
       <Field label="اسم المكوّن" hint="مثال: امتحان نصفي">
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
@@ -201,19 +246,25 @@ function EntriesTab() {
   const [page, setPage] = useState(1)
   const [academicYear, setAcademicYear] = useState<SearchOption | null>(null)
   const [semester, setSemester] = useState<'' | '1' | '2'>('')
+  const [gradeLevel, setGradeLevel] = useState<number | null>(null)
+  const [classFilter, setClassFilter] = useState<SearchOption | null>(null)
+  const [subjectFilter, setSubjectFilter] = useState<SearchOption | null>(null)
   const [showCreate, setShowCreate] = useState(false)
   const [toEdit, setToEdit] = useState<StudentGrade | null>(null)
   const [toDelete, setToDelete] = useState<StudentGrade | null>(null)
   const canManage = isAdmin || can('student_grades.manage')
   const canReadAttachments = me?.role.name !== 'Guardian' && (isAdmin || can('attachments.read'))
   const query = useQuery({
-    queryKey: ['student-grades', page, academicYear?.value, semester],
+    queryKey: ['student-grades', page, academicYear?.value, semester, gradeLevel, classFilter?.value, subjectFilter?.value],
     queryFn: () =>
       StudentGradesApi.list({
         page,
         page_size: 25,
         academic_year_id: academicYear?.value,
         semester: semester ? Number(semester) : undefined,
+        grade_level: gradeLevel ?? undefined,
+        class_id: classFilter?.value,
+        subject_id: subjectFilter?.value,
       }),
   })
   const attachmentsQuery = useQuery({
@@ -302,6 +353,51 @@ function EntriesTab() {
                 <option value="1">الفصل الأول</option>
                 <option value="2">الفصل الثاني</option>
               </select>
+            </Field>
+          </div>
+          <div style={{ width: 220 }}>
+            <Field label="المستوى الدراسي">
+              <select
+                className="input"
+                value={gradeLevel ?? ''}
+                onChange={(event) => {
+                  setGradeLevel(event.target.value ? Number(event.target.value) : null)
+                  setClassFilter(null)
+                  setSubjectFilter(null)
+                  setPage(1)
+                }}
+              >
+                <option value="">كل الصفوف</option>
+                {GRADE_LEVELS.map((level) => (
+                  <option key={level} value={level}>{gradeLevelLabel(level)}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <div style={{ width: 220 }}>
+            <Field label="الفصل">
+              <SearchSelect
+                value={classFilter}
+                onChange={(value) => {
+                  setClassFilter(value)
+                  setPage(1)
+                }}
+                loadOptions={(query, pickerPage) => loadClassOptions(query, pickerPage, gradeLevel ?? undefined)}
+                placeholder="كل الفصول"
+              />
+            </Field>
+          </div>
+          <div style={{ width: 240 }}>
+            <Field label="المادة الدراسية">
+              <SearchSelect
+                value={subjectFilter}
+                onChange={(value) => {
+                  setSubjectFilter(value)
+                  setPage(1)
+                }}
+                loadOptions={(query, pickerPage) => loadGradingSubjectOptions(query, pickerPage, gradeLevel ?? undefined)}
+                placeholder="كل المواد"
+              />
             </Field>
           </div>
         </div>
@@ -502,19 +598,23 @@ function ExamsTab() {
   const [page, setPage] = useState(1)
   const [academicYear, setAcademicYear] = useState<SearchOption | null>(null)
   const [semester, setSemester] = useState<'' | '1' | '2'>('')
+  const [gradeLevel, setGradeLevel] = useState<number | null>(null)
+  const [classFilter, setClassFilter] = useState<SearchOption | null>(null)
   const [showCreate, setShowCreate] = useState(false)
   const [toEdit, setToEdit] = useState<Exam | null>(null)
   const [toDelete, setToDelete] = useState<Exam | null>(null)
   const canManage = isAdmin || can('exams.manage')
   const canReadPapers = me?.role.name !== 'Guardian' && (isAdmin || can('attachments.read'))
   const query = useQuery({
-    queryKey: ['exams', page, academicYear?.value, semester],
+    queryKey: ['exams', page, academicYear?.value, semester, gradeLevel, classFilter?.value],
     queryFn: () =>
       ExamsApi.list({
         page,
         page_size: 25,
         academic_year_id: academicYear?.value,
         semester: semester ? Number(semester) : undefined,
+        grade_level: gradeLevel ?? undefined,
+        class_id: classFilter?.value,
       }),
   })
   const papersQuery = useQuery({
@@ -604,6 +704,37 @@ function ExamsTab() {
                 <option value="1">الفصل الأول</option>
                 <option value="2">الفصل الثاني</option>
               </select>
+            </Field>
+          </div>
+          <div style={{ width: 220 }}>
+            <Field label="المستوى الدراسي">
+              <select
+                className="input"
+                value={gradeLevel ?? ''}
+                onChange={(event) => {
+                  setGradeLevel(event.target.value ? Number(event.target.value) : null)
+                  setClassFilter(null)
+                  setPage(1)
+                }}
+              >
+                <option value="">كل الصفوف</option>
+                {GRADE_LEVELS.map((level) => (
+                  <option key={level} value={level}>{gradeLevelLabel(level)}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <div style={{ width: 220 }}>
+            <Field label="الفصل">
+              <SearchSelect
+                value={classFilter}
+                onChange={(value) => {
+                  setClassFilter(value)
+                  setPage(1)
+                }}
+                loadOptions={(query, pickerPage) => loadClassOptions(query, pickerPage, gradeLevel ?? undefined)}
+                placeholder="كل الفصول"
+              />
             </Field>
           </div>
         </div>

@@ -74,8 +74,8 @@ export const UsersApi = {
 export const RolesApi = {
   list: (params: ListParams = {}) => api.get<Paged<Role>>('/roles', { params }).then((r) => r.data),
   get: (id: number) => api.get<Role>(`/roles/${id}`).then((r) => r.data),
-  create: (name: string) => api.post<Role>('/roles', { name }).then((r) => r.data),
-  update: (id: number, name: string) => api.patch<Role>(`/roles/${id}`, { name }).then((r) => r.data),
+  create: (data: { name: string; color: string }) => api.post<Role>('/roles', data).then((r) => r.data),
+  update: (id: number, data: Partial<{ name: string; color: string }>) => api.patch<Role>(`/roles/${id}`, data).then((r) => r.data),
   remove: (id: number) => api.delete(`/roles/${id}`),
   permissions: (id: number) => api.get<Permission[]>(`/roles/${id}/permissions`).then((r) => r.data),
   replacePermissions: (id: number, permission_ids: number[]) =>

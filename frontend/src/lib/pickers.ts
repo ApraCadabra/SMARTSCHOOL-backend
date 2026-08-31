@@ -44,12 +44,30 @@ export function loadTeacherOptions(query: string, page: number): Promise<SearchO
   }))
 }
 
-export function loadClassOptions(query: string, page: number): Promise<SearchOptionsPage> {
-  return loadPagedOptions(query, page, ClassesApi.list, (c) => ({ value: c.class_id, label: c.name, hint: localize('الصف {{level}}', undefined, { level: c.grade_level }) }))
+export function loadClassOptions(query: string, page: number, gradeLevel?: number): Promise<SearchOptionsPage> {
+  return loadPagedOptions(
+    query,
+    page,
+    (params) => ClassesApi.list({ ...params, grade_level: gradeLevel }),
+    (c) => ({ value: c.class_id, label: c.name, hint: localize('الصف {{level}}', undefined, { level: c.grade_level }) }),
+  )
 }
 
 export function loadSubjectOptions(query: string, page: number): Promise<SearchOptionsPage> {
   return loadPagedOptions(query, page, SubjectsApi.list, (s) => ({ value: s.subject_id, label: s.name, hint: localize('الصف {{level}}', undefined, { level: s.grade_level }) }))
+}
+
+export function loadGradingSubjectOptions(
+  query: string,
+  page: number,
+  gradeLevel?: number,
+): Promise<SearchOptionsPage> {
+  return loadPagedOptions(
+    query,
+    page,
+    (params) => SubjectsApi.list({ ...params, grade_level: gradeLevel }),
+    (s) => ({ value: s.subject_id, label: `${s.name}-${s.grade_level}` }),
+  )
 }
 
 export function loadStudentOptions(query: string, page: number): Promise<SearchOptionsPage> {
@@ -86,7 +104,7 @@ export async function loadGradeComponentOptions(query: string, page: number): Pr
     GradesApi.list({ page, page_size: PICKER_PAGE_SIZE, search: query || undefined }),
     SubjectsApi.list({ page_size: 200 }),
   ])
-  const subjectById = new Map(subjects.map((s) => [s.subject_id, s.name]))
+  const subjectById = new Map(subjects.map((s) => [s.subject_id, `${s.name}-${s.grade_level}`]))
   return {
     items: grades.items.map((g) => ({
       value: g.grade_id,

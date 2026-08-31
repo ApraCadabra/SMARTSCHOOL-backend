@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { extractApiError } from '@/api/client'
 import { PermissionsApi, RolesApi } from '@/api/endpoints'
 import type { Role } from '@/api/types'
+import { useAuth } from '@/auth/AuthContext'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Drawer } from '@/components/ui/Drawer'
 import { Field } from '@/components/ui/Field'
@@ -12,7 +13,10 @@ import { useToast } from '@/components/ui/Toast'
 import { Icon, type IconName } from '@/icons/Icon'
 import { PERMISSION_GROUPS, roleDisplayName } from '@/lib/permissionLabels'
 
+const DEFAULT_ROLE_COLOR = '#2E7D32'
+
 export function RolesPage() {
+  const { me, refreshMe } = useAuth()
   const { push } = useToast()
   const queryClient = useQueryClient()
   const [showCreate, setShowCreate] = useState(false)
@@ -110,8 +114,8 @@ export function RolesPage() {
                 <button
                   className="sidebar__link"
                   style={{
-                    color: selectedRole?.role_id === role.role_id ? 'var(--primary-dark)' : 'var(--ink)',
-                    background: selectedRole?.role_id === role.role_id ? 'var(--primary-soft)' : 'transparent',
+                    color: selectedRole?.role_id === role.role_id ? role.color : 'var(--ink)',
+                    background: selectedRole?.role_id === role.role_id ? `${role.color}1F` : 'transparent',
                     flex: 1,
                     minWidth: 0,
                     fontWeight: 600,
@@ -120,14 +124,14 @@ export function RolesPage() {
                   onClick={() => setSelectedRole(role)}
                 >
                   <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <Icon name="roles" />
+                    <Icon name="roles" style={{ color: role.color }} />
                     <span>
                       <span style={{ display: 'block' }}>{roleDisplayName(role.name)}</span>
                       <span style={{ display: 'block', fontSize: 11, opacity: 0.7, fontWeight: 500 }}>{role.name}</span>
                     </span>
                   </span>
                 </button>
-                <button className="icon-btn" title="إعادة تسمية" onClick={() => setToRename(role)}>
+                <button className="icon-btn" title="تعديل الدور" onClick={() => setToRename(role)}>
                   <Icon name="edit" width={13} height={13} />
                 </button>
                 <button className="icon-btn" title="حذف الدور" onClick={() => setToDelete(role)}>
@@ -150,16 +154,27 @@ export function RolesPage() {
           <div className="stack-sm">
             <div className="card__header" style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: '14px 18px' }}>
               <div>
-                <h2 style={{ fontSize: 16 }}>صلاحيات دور «{roleDisplayName(selectedRole.name)}»</h2>
+                <h2 style={{ fontSize: 16, color: selectedRole.color }}>
+                  صلاحيات دور «{roleDisplayName(selectedRole.name)}»
+                </h2>
                 <p className="muted" style={{ fontSize: 12, marginTop: 3 }}>
                   {checked.size} من {permissionsQuery.data?.items.length ?? 37} صلاحية مُفعّلة
                   {isDirty && <span style={{ color: 'var(--accent)', fontWeight: 700 }}> · تغييرات غير محفوظة</span>}
                 </p>
               </div>
-              <button className="btn btn--primary btn--sm" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !isDirty}>
-                <Icon name="check" width={14} height={14} />
-                {saveMutation.isPending ? 'جارٍ الحفظ...' : 'حفظ الصلاحيات'}
-              </button>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button className="btn btn--ghost btn--sm" onClick={() => setToRename(selectedRole)}>
+                  <span
+                    aria-hidden="true"
+                    style={{ width: 12, height: 12, borderRadius: '50%', background: selectedRole.color }}
+                  />
+                  تعديل اللون
+                </button>
+                <button className="btn btn--primary btn--sm" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !isDirty}>
+                  <Icon name="check" width={14} height={14} />
+                  {saveMutation.isPending ? 'جارٍ الحفظ...' : 'حفظ الصلاحيات'}
+                </button>
+              </div>
             </div>
 
             {PERMISSION_GROUPS.map((group) => {
@@ -210,7 +225,16 @@ export function RolesPage() {
       </div>
 
       {showCreate && <RoleFormDrawer onClose={() => setShowCreate(false)} />}
-      {toRename && <RoleFormDrawer role={toRename} onClose={() => setToRename(null)} />}
+      {toRename && (
+        <RoleFormDrawer
+          role={toRename}
+          onUpdated={(role) => {
+            setSelectedRole((current) => (current?.role_id === role.role_id ? role : current))
+            if (role.role_id === me?.role.role_id) void refreshMe()
+          }}
+          onClose={() => setToRename(null)}
+        />
+      )}
 
       {toDelete && (
         <ConfirmDialog
@@ -226,18 +250,28 @@ export function RolesPage() {
   )
 }
 
-function RoleFormDrawer({ role, onClose }: { role?: Role; onClose: () => void }) {
+function RoleFormDrawer({
+  role,
+  onUpdated,
+  onClose,
+}: {
+  role?: Role
+  onUpdated?: (role: Role) => void
+  onClose: () => void
+}) {
   const { push } = useToast()
   const queryClient = useQueryClient()
   const isEdit = Boolean(role)
   const [name, setName] = useState(role?.name ?? '')
+  const [color, setColor] = useState(role?.color ?? DEFAULT_ROLE_COLOR)
   const [error, setError] = useState<string | null>(null)
 
   const mutation = useMutation({
-    mutationFn: () => (isEdit ? RolesApi.update(role!.role_id, name) : RolesApi.create(name)),
-    onSuccess: () => {
+    mutationFn: () => (isEdit ? RolesApi.update(role!.role_id, { name, color }) : RolesApi.create({ name, color })),
+    onSuccess: (updatedRole) => {
       queryClient.invalidateQueries({ queryKey: ['roles'] })
-      push(isEdit ? 'تمت إعادة تسمية الدور' : 'تمت إضافة الدور بنجاح', 'success')
+      onUpdated?.(updatedRole)
+      push(isEdit ? 'تم تحديث الدور بنجاح' : 'تمت إضافة الدور بنجاح', 'success')
       onClose()
     },
     onError: (err) => setError(extractApiError(err).message),
@@ -245,7 +279,7 @@ function RoleFormDrawer({ role, onClose }: { role?: Role; onClose: () => void })
 
   return (
     <Drawer
-      title={isEdit ? 'إعادة تسمية الدور' : 'إضافة دور وظيفي'}
+      title={isEdit ? 'تعديل الدور' : 'إضافة دور وظيفي'}
       onClose={onClose}
       footer={
         <>
@@ -261,6 +295,9 @@ function RoleFormDrawer({ role, onClose }: { role?: Role; onClose: () => void })
       {error && <div className="banner banner--danger">{error}</div>}
       <Field label="اسم الدور" hint="اسم تعريفي بالإنجليزية يُستخدم داخلياً، مثال: Librarian">
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+      <Field label="لون الدور" hint="يظهر هذا اللون بجانب حسابات المستخدمين التي تملك هذا الدور.">
+        <input className="input" type="color" value={color} onChange={(e) => setColor(e.target.value)} style={{ height: 42, padding: 4 }} />
       </Field>
     </Drawer>
   )

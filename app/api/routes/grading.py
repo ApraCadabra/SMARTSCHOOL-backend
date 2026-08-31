@@ -40,6 +40,7 @@ async def list_grades(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=200)] = 50,
     subject_id: Annotated[int | None, Query(gt=0)] = None,
+    grade_level: Annotated[int | None, Query(ge=1)] = None,
     search: Annotated[str | None, Query(max_length=200)] = None,
     include_deleted: bool = False,
 ) -> PagedGrades:
@@ -48,6 +49,7 @@ async def list_grades(
         page=page,
         page_size=page_size,
         subject_id=subject_id,
+        grade_level=grade_level,
         search=search,
         include_deleted=include_deleted,
     )
@@ -109,6 +111,8 @@ async def list_student_grades(
     page_size: Annotated[int, Query(ge=1, le=200)] = 50,
     student_id: Annotated[int | None, Query(gt=0)] = None,
     subject_id: Annotated[int | None, Query(gt=0)] = None,
+    grade_level: Annotated[int | None, Query(ge=1)] = None,
+    class_id: Annotated[int | None, Query(gt=0)] = None,
     academic_year_id: Annotated[int | None, Query(gt=0)] = None,
     semester: Annotated[int | None, Query(ge=1, le=2)] = None,
     include_deleted: bool = False,
@@ -119,6 +123,8 @@ async def list_student_grades(
         page_size=page_size,
         student_id=student_id,
         subject_id=subject_id,
+        grade_level=grade_level,
+        class_id=class_id,
         academic_year_id=academic_year_id,
         semester=semester,
         include_deleted=include_deleted,
@@ -210,6 +216,8 @@ async def list_exams(
     academic_year_id: Annotated[int | None, Query(gt=0)] = None,
     semester: Annotated[int | None, Query(ge=1, le=2)] = None,
     subject_id: Annotated[int | None, Query(gt=0)] = None,
+    grade_level: Annotated[int | None, Query(ge=1)] = None,
+    class_id: Annotated[int | None, Query(gt=0)] = None,
     include_deleted: bool = False,
 ) -> PagedExams:
     return await service.list_exams(
@@ -219,6 +227,8 @@ async def list_exams(
         academic_year_id=academic_year_id,
         semester=semester,
         subject_id=subject_id,
+        grade_level=grade_level,
+        class_id=class_id,
         include_deleted=include_deleted,
     )
 

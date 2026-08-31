@@ -1,7 +1,10 @@
 """Milestone 10 import, report, dashboard, and audit API tests."""
 
+from decimal import Decimal
+
 from fastapi.testclient import TestClient
 
+from app.services.admin import AdminService
 from tests.test_grading_api import create_grade, seed_grading_context
 from tests.test_people_academic_api import (
     create_academic_year,
@@ -36,6 +39,21 @@ ADMIN_PERMISSIONS = (
     "audit_logs.read",
     "dashboard.read",
 )
+
+
+def test_report_font_selection_supports_english_and_arabic_subject_names() -> None:
+    assert AdminService._font_and_display("Mathematics", "Arabic", "Latin") == (
+        "Latin",
+        "Mathematics",
+    )
+    arabic_font, arabic_name = AdminService._font_and_display("الرياضيات", "Arabic", "Latin")
+    assert arabic_font == "Arabic"
+    assert arabic_name
+
+
+def test_report_decimal_formatting_uses_fixed_numbers() -> None:
+    assert AdminService._format_decimal(Decimal("100")) == "100"
+    assert AdminService._format_decimal(Decimal("45.50")) == "45.5"
 
 
 def test_student_import_dry_run_commit_duplicate_review_and_audit(

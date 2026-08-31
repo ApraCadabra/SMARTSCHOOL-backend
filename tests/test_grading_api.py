@@ -81,6 +81,8 @@ def seed_grading_context(client: TestClient, seed_account) -> dict[str, object]:
         "teacher_headers": login_headers(client, assigned_user),
         "other_teacher_headers": login_headers(client, other_user),
         "year_id": year_id,
+        "class_id": class_id,
+        "other_class_id": other_class_id,
         "subject_id": subject_id,
         "student_id": student_id,
         "other_student_id": other_student_id,
@@ -165,6 +167,124 @@ def test_grade_list_search_filters_by_name(client: TestClient, seed_account) -> 
     )
     assert unmatched.status_code == 200
     assert unmatched.json()["items"] == []
+
+
+def test_grade_and_student_grade_filters_by_grade_level_and_class(
+    client: TestClient, seed_account
+) -> None:
+    context = seed_grading_context(client, seed_account)
+    grade_id = create_grade(client, context["admin_headers"], context["subject_id"])
+    grade_eight_subject_id = create_subject(
+        client, context["admin_headers"], grade_level=8, name="Science"
+    )
+    grade_eight_id = create_grade(client, context["admin_headers"], grade_eight_subject_id)
+
+    seventh_grade_components = client.get(
+        "/api/v1/grades", headers=context["admin_headers"], params={"grade_level": 7}
+    )
+    assert seventh_grade_components.status_code == 200
+    assert [item["grade_id"] for item in seventh_grade_components.json()["items"]] == [grade_id]
+
+    eighth_grade_components = client.get(
+        "/api/v1/grades", headers=context["admin_headers"], params={"grade_level": 8}
+    )
+    assert eighth_grade_components.status_code == 200
+    assert [item["grade_id"] for item in eighth_grade_components.json()["items"]] == [
+        grade_eight_id
+    ]
+
+    subject_grade_components = client.get(
+        "/api/v1/grades",
+        headers=context["admin_headers"],
+        params={"subject_id": grade_eight_subject_id},
+    )
+    assert subject_grade_components.status_code == 200
+    assert [item["grade_id"] for item in subject_grade_components.json()["items"]] == [
+        grade_eight_id
+    ]
+
+    saved = client.post(
+        "/api/v1/student-grades",
+        headers=context["admin_headers"],
+        json={
+            "grade_id": grade_id,
+            "student_id": context["student_id"],
+            "academic_year_id": context["year_id"],
+            "semester": 1,
+            "value": 40,
+        },
+    )
+    assert saved.status_code == 201, saved.text
+    student_grade_id = saved.json()["student_grade_id"]
+
+    matching_entries = client.get(
+        "/api/v1/student-grades",
+        headers=context["admin_headers"],
+        params={"grade_level": 7, "class_id": context["class_id"]},
+    )
+    assert matching_entries.status_code == 200
+    assert [item["student_grade_id"] for item in matching_entries.json()["items"]] == [
+        student_grade_id
+    ]
+
+    subject_entries = client.get(
+        "/api/v1/student-grades",
+        headers=context["admin_headers"],
+        params={"subject_id": context["subject_id"]},
+    )
+    assert subject_entries.status_code == 200
+    assert [item["student_grade_id"] for item in subject_entries.json()["items"]] == [
+        student_grade_id
+    ]
+
+    nonmatching_class = client.get(
+        "/api/v1/student-grades",
+        headers=context["admin_headers"],
+        params={"class_id": context["other_class_id"]},
+    )
+    assert nonmatching_class.status_code == 200
+    assert nonmatching_class.json()["items"] == []
+
+    grade_seven_exam = client.post(
+        "/api/v1/exams",
+        headers=context["admin_headers"],
+        json={
+            "grade_id": grade_id,
+            "academic_year_id": context["year_id"],
+            "semester": 1,
+            "date": "2026-10-01",
+        },
+    )
+    assert grade_seven_exam.status_code == 201, grade_seven_exam.text
+    grade_eight_exam = client.post(
+        "/api/v1/exams",
+        headers=context["admin_headers"],
+        json={
+            "grade_id": grade_eight_id,
+            "academic_year_id": context["year_id"],
+            "semester": 1,
+            "date": "2026-10-02",
+        },
+    )
+    assert grade_eight_exam.status_code == 201, grade_eight_exam.text
+
+    grade_seven_exams = client.get(
+        "/api/v1/exams", headers=context["admin_headers"], params={"grade_level": 7}
+    )
+    assert grade_seven_exams.status_code == 200
+    assert [item["exam_id"] for item in grade_seven_exams.json()["items"]] == [
+        grade_seven_exam.json()["exam_id"]
+    ]
+
+    class_exams = client.get(
+        "/api/v1/exams",
+        headers=context["admin_headers"],
+        params={"class_id": context["class_id"]},
+    )
+    assert class_exams.status_code == 200
+    assert [item["exam_id"] for item in class_exams.json()["items"]] == [
+        grade_seven_exam.json()["exam_id"]
+    ]
 
 
 def test_student_grade_enrollment_value_and_teacher_row_rules(

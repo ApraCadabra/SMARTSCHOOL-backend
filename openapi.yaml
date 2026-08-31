@@ -728,6 +728,7 @@ components:
       required:
       - role_id
       - name
+      - color
       properties:
         role_id:
           type: integer
@@ -736,6 +737,10 @@ components:
         name:
           type: string
           maxLength: 50
+        color:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          example: '#2E7D32'
     RoleCreateRequest:
       type: object
       required:
@@ -744,14 +749,19 @@ components:
         name:
           type: string
           maxLength: 50
+        color:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
+          default: '#2E7D32'
     RoleUpdateRequest:
       type: object
-      required:
-      - name
       properties:
         name:
           type: string
           maxLength: 50
+        color:
+          type: string
+          pattern: '^#[0-9A-Fa-f]{6}$'
     Permission:
       type: object
       required:
@@ -6796,6 +6806,7 @@ paths:
       - $ref: '#/components/parameters/Page'
       - $ref: '#/components/parameters/PageSize'
       - $ref: '#/components/parameters/SubjectIdFilter'
+      - $ref: '#/components/parameters/GradeLevelFilter'
       - $ref: '#/components/parameters/IncludeDeleted'
       responses:
         '200':
@@ -7005,6 +7016,8 @@ paths:
       - $ref: '#/components/parameters/PageSize'
       - $ref: '#/components/parameters/StudentIdFilter'
       - $ref: '#/components/parameters/SubjectIdFilter'
+      - $ref: '#/components/parameters/GradeLevelFilter'
+      - $ref: '#/components/parameters/ClassIdFilter'
       - $ref: '#/components/parameters/AcademicYearIdFilter'
       - $ref: '#/components/parameters/SemesterFilter'
       - $ref: '#/components/parameters/IncludeDeleted'
@@ -7277,6 +7290,8 @@ paths:
       - $ref: '#/components/parameters/AcademicYearIdFilter'
       - $ref: '#/components/parameters/SemesterFilter'
       - $ref: '#/components/parameters/SubjectIdFilter'
+      - $ref: '#/components/parameters/GradeLevelFilter'
+      - $ref: '#/components/parameters/ClassIdFilter'
       - $ref: '#/components/parameters/IncludeDeleted'
       responses:
         '200':

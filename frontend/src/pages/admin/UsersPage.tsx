@@ -14,13 +14,6 @@ import { useToast } from '@/components/ui/Toast'
 import { Icon } from '@/icons/Icon'
 import { roleDisplayName } from '@/lib/permissionLabels'
 
-const ROLE_BADGE_TONE: Record<string, 'success' | 'info' | 'accent' | 'neutral'> = {
-  Admin: 'success',
-  Secretary: 'info',
-  Teacher: 'accent',
-  Guardian: 'neutral',
-}
-
 const USERS_PAGE_SIZE = 25
 
 export function UsersPage() {
@@ -68,7 +61,7 @@ export function UsersPage() {
       render: (u) => {
         const role = roleOf(u.role_id)
         return role ? (
-          <Badge tone={ROLE_BADGE_TONE[role.name] ?? 'neutral'}>{roleDisplayName(role.name)}</Badge>
+          <Badge color={role.color}>{roleDisplayName(role.name)}</Badge>
         ) : (
           <span className="muted">—</span>
         )

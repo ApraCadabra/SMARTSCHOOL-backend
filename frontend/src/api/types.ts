@@ -35,6 +35,7 @@ export interface User {
 export interface Role {
   role_id: number
   name: string
+  color: string
 }
 
 export interface Permission {

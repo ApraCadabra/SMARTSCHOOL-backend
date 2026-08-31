@@ -35,7 +35,7 @@ async def create_role(
     principal: RolesManagePrincipal,
     service: RBACServiceDependency,
 ) -> Role:
-    return await service.create_role(data.name, principal)
+    return await service.create_role(data.name, data.color, principal)
 
 
 @router.get("/roles/{role_id}", response_model=Role, tags=["Roles"])
@@ -54,7 +54,7 @@ async def update_role(
     service: RBACServiceDependency,
     role_id: Annotated[int, Path(gt=0)],
 ) -> Role:
-    return await service.update_role(role_id, data.name, principal)
+    return await service.update_role(role_id, data.name, data.color, principal)
 
 
 @router.delete("/roles/{role_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["Roles"])

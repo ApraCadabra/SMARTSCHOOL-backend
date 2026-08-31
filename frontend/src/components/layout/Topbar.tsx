@@ -53,9 +53,11 @@ export function Topbar({ onMenu }: { onMenu?: () => void }) {
           >
             <div className="topbar__user-info">
               <div className="topbar__user-name">{me.user.name}</div>
-              <div className="topbar__user-role">{t(roleDisplayName(me.role.name))}</div>
+              <div className="topbar__user-role" style={{ color: me.role.color }}>{t(roleDisplayName(me.role.name))}</div>
             </div>
-            <div className="avatar">{initials(me.user.name)}</div>
+            <div className="avatar" style={{ backgroundColor: `${me.role.color}1F`, color: me.role.color }}>
+              {initials(me.user.name)}
+            </div>
           </button>
 
           {open && (
