@@ -66,6 +66,11 @@ def seed_attendance_context(client: TestClient, seed_account) -> dict[str, objec
         permissions=("attendance.read", "attendance.mark"),
     )
     other_teacher_user = add_user_to_existing_role("other-teacher@example.com", "Teacher")
+    staff_user = seed_account(
+        email="staff@example.com",
+        role_name="Secretary",
+        permissions=("attendance.mark",),
+    )
     guardian_user = seed_account(
         email="guardian@example.com",
         role_name="Guardian",
@@ -91,6 +96,7 @@ def seed_attendance_context(client: TestClient, seed_account) -> dict[str, objec
         "admin_headers": admin_headers,
         "supervisor_headers": login_headers(client, supervisor_user),
         "other_teacher_headers": login_headers(client, other_teacher_user),
+        "staff_headers": login_headers(client, staff_user),
         "guardian_headers": login_headers(client, guardian_user),
         "class_id": class_id,
         "student_id": student_id,
@@ -154,6 +160,13 @@ def test_daily_attendance_uses_exception_only_present_and_supervisor_scope(
         json={"date": "2026-10-01", "exceptions": []},
     )
     assert non_supervisor.status_code == 403
+
+    non_admin_staff = client.put(
+        f"/api/v1/classes/{class_id}/attendance",
+        headers=context["staff_headers"],
+        json={"date": "2026-10-01", "exceptions": []},
+    )
+    assert non_admin_staff.status_code == 403
 
     admin_override = client.put(
         f"/api/v1/classes/{class_id}/attendance",
