@@ -1632,6 +1632,18 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TimetableConflict'
+    TimetableValidationResult:
+      type: object
+      required:
+      - valid
+      - conflicts
+      properties:
+        valid:
+          type: boolean
+        conflicts:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimetableConflict'
     AttendanceStatus:
       type: string
       enum:
@@ -5968,6 +5980,34 @@ paths:
       - Draft changes are checked together with every current timetable entry.
       - A conflicting draft is returned without changing the current timetable.
       - Conflicts identify the affected class subjects and teachers.
+  /timetable/validation:
+    get:
+      summary: Validate the persisted current timetable
+      tags:
+      - Timetable
+      responses:
+        '200':
+          description: Current timetable validity and conflicts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimetableValidationResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - bearerAuth: []
+      x-default-role-access:
+      - Admin
+      - Secretary
+      x-required-permissions:
+      - timetable.manage
+      x-business-rules:
+      - Does not alter persisted timetable rows.
+      - Reports conflicts introduced by changes such as reassignment of a ClassSubject teacher.
   /timetable/generate:
     post:
       summary: Generate current timetable

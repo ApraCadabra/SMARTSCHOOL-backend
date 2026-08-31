@@ -231,6 +231,53 @@ def test_manual_timetable_draft_allows_conflicts_but_will_not_commit_them(
     assert current_by_id[second.json()["timetable_id"]]["session_id"] == context["sessions"][0]
 
 
+def test_class_subject_teacher_change_defers_timetable_conflicts_to_validation(
+    client: TestClient, seed_account
+) -> None:
+    context = seed_timetable_context(client, seed_account)
+    science_entry = client.post(
+        "/api/v1/timetable",
+        headers=context["headers"],
+        json={
+            "session_id": context["sessions"][1],
+            "class_subject_id": context["science_assignment"],
+        },
+    )
+    assert science_entry.status_code == 201, science_entry.text
+    other_class_entry = client.post(
+        "/api/v1/timetable",
+        headers=context["headers"],
+        json={
+            "session_id": context["sessions"][1],
+            "class_subject_id": context["second_class_assignment"],
+        },
+    )
+    assert other_class_entry.status_code == 201, other_class_entry.text
+
+    changed = client.patch(
+        f"/api/v1/class-subjects/{context['second_class_assignment']}",
+        headers=context["headers"],
+        json={"teacher_id": context["second_teacher_id"]},
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["teacher_id"] == context["second_teacher_id"]
+
+    validation = client.get("/api/v1/timetable/validation", headers=context["headers"])
+    assert validation.status_code == 200, validation.text
+    assert validation.json()["valid"] is False
+    conflict = next(
+        item
+        for item in validation.json()["conflicts"]
+        if item["conflict_type"] == "TEACHER_SESSION_CONFLICT"
+    )
+    assert conflict["session_id"] == context["sessions"][1]
+    assert set(conflict["class_subject_ids"]) == {
+        context["science_assignment"],
+        context["second_class_assignment"],
+    }
+    assert conflict["teacher_ids"] == [context["second_teacher_id"]]
+
+
 def test_generation_meets_required_sessions_and_two_per_day_cap_and_replaces_current(
     client: TestClient, seed_account
 ) -> None:

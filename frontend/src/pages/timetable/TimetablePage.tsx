@@ -58,12 +58,18 @@ function GridTab() {
   const [classFilter, setClassFilter] = useState<SearchOption | null>(null)
   const [selectedTimetableIds, setSelectedTimetableIds] = useState<number[]>([])
   const [draftSessions, setDraftSessions] = useState<Record<number, number>>({})
+  const canManage = isAdmin || can('timetable.manage')
 
   const daysQuery = useQuery({ queryKey: ['days'], queryFn: () => DaysApi.list() })
   const sessionsQuery = useQuery({ queryKey: ['sessions'], queryFn: () => SessionsApi.list({ page_size: 100 }) })
   const timetableQuery = useQuery({
     queryKey: ['timetable', classFilter?.value ?? null],
     queryFn: () => fetchAllPages((page, page_size) => TimetableApi.list({ page, page_size, class_id: classFilter?.value })),
+  })
+  const validationQuery = useQuery({
+    queryKey: ['timetable-validation'],
+    queryFn: () => TimetableApi.validate(),
+    enabled: canManage,
   })
   const exportTimetableQuery = useQuery({
     queryKey: ['timetable-export'],
@@ -93,6 +99,7 @@ function GridTab() {
       if (commit && result.valid) {
         push('تم توليد الجدول الدراسي واعتماده', 'success')
         queryClient.invalidateQueries({ queryKey: ['timetable'] })
+        queryClient.invalidateQueries({ queryKey: ['timetable-validation'] })
       } else if (result.valid) {
         push('لا توجد تعارضات — يمكنك الاعتماد الآن', 'success')
       } else {
@@ -118,6 +125,7 @@ function GridTab() {
       setDraftSessions({})
       setCommitConflicts(null)
       queryClient.invalidateQueries({ queryKey: ['timetable'] })
+      queryClient.invalidateQueries({ queryKey: ['timetable-validation'] })
       push('تم حفظ تعديلات الجدول الدراسي', 'success')
     },
     onError: (err) => push(extractApiError(err).message, 'danger'),
@@ -151,7 +159,7 @@ function GridTab() {
     timetable_id: Number(timetable_id),
     session_id,
   }))
-  const canManage = isAdmin || can('timetable.manage')
+  const persistedConflicts = validationQuery.data?.conflicts ?? []
 
   function selectForSwap(timetableId: number) {
     if (selectedTimetableIds.includes(timetableId)) {
@@ -318,6 +326,13 @@ function GridTab() {
             <Icon name="edit" width={14} height={14} />
             تبديل الحصتين المحددتين
           </button>
+        </div>
+      )}
+
+      {persistedConflicts.length > 0 && (
+        <div className="banner banner--danger" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4, marginBottom: 16 }}>
+          <strong>يوجد تعارض في الجدول الحالي يجب حله:</strong>
+          {persistedConflicts.map((conflict, index) => <span key={`${conflict.conflict_type}-${conflict.session_id}-${index}`}>{describeConflict(conflict)}</span>)}
         </div>
       )}
 

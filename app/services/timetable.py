@@ -24,6 +24,7 @@ from app.schemas.timetable import (
     TimetableGenerateRequest,
     TimetableGenerationResult,
     TimetableUpdateRequest,
+    TimetableValidationResult,
 )
 from app.services.auth import Principal
 from app.services.pagination import pagination_meta
@@ -185,6 +186,12 @@ class TimetableService:
             entries=[entries_by_id[timetable_id] for timetable_id in requested_sessions],
             conflicts=[],
         )
+
+    async def validate_current_timetable(self, actor: Principal) -> TimetableValidationResult:
+        """Report persisted timetable conflicts without modifying the timetable."""
+        entries = await self.timetable.list_timetable_for_validation()
+        conflicts = await self._draft_conflicts(entries, {})
+        return TimetableValidationResult(valid=not conflicts, conflicts=conflicts)
 
     async def generate_timetable(
         self, data: TimetableGenerateRequest, actor: Principal

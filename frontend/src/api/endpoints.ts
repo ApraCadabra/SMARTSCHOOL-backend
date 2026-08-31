@@ -35,6 +35,7 @@ import type {
   TimetableEntry,
   TimetableCommitResult,
   TimetableGenerationResult,
+  TimetableValidationResult,
   User,
   WeekDay,
 } from './types'
@@ -331,6 +332,8 @@ export const TimetableApi = {
     api.post<TimetableEntry>('/timetable', data).then((r) => r.data),
   commit: (data: { entries: { timetable_id: number; session_id: number }[] }) =>
     api.put<TimetableCommitResult>('/timetable/commit', data).then((r) => r.data),
+  validate: () =>
+    api.get<TimetableValidationResult>('/timetable/validation').then((r) => r.data),
   remove: (id: number) => api.delete(`/timetable/${id}`),
   generate: (data: { commit?: boolean }) =>
     api.post<TimetableGenerationResult>('/timetable/generate', data).then((r) => r.data),

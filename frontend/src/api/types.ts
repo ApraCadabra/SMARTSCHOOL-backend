@@ -259,8 +259,13 @@ export interface TimetableConflict {
 }
 
 export interface TimetableCommitResult {
+    valid: boolean
+    entries: TimetableEntry[]
+    conflicts: TimetableConflict[]
+}
+
+export interface TimetableValidationResult {
   valid: boolean
-  entries: TimetableEntry[]
   conflicts: TimetableConflict[]
 }
 
