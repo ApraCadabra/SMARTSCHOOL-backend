@@ -38,6 +38,7 @@ class GradingRepository:
         offset: int,
         limit: int,
         subject_id: int | None,
+        grade_level: int | None,
         search: str | None = None,
         include_deleted: bool,
     ) -> tuple[list[Grade], int]:
@@ -45,6 +46,8 @@ class GradingRepository:
         filters.append(Subject.deleted_at.is_(None))
         if subject_id is not None:
             filters.append(Grade.subject_id == subject_id)
+        if grade_level is not None:
+            filters.append(Subject.grade_level == grade_level)
         if search:
             pattern = f"%{search.casefold()}%"
             filters.append(func.lower(Grade.name).like(pattern))
@@ -173,6 +176,8 @@ class GradingRepository:
         semester: int | None,
         grade_id: int | None,
         subject_id: int | None,
+        grade_level: int | None,
+        class_id: int | None,
         include_deleted: bool,
         guardian_id: int | None,
         teacher_id: int | None,
@@ -191,6 +196,15 @@ class GradingRepository:
             filters.append(StudentGrade.grade_id == grade_id)
         if subject_id is not None:
             filters.append(Grade.subject_id == subject_id)
+        if grade_level is not None:
+            filters.append(Subject.grade_level == grade_level)
+        if class_id is not None:
+            filters.extend(
+                [
+                    Enrollment.class_id == class_id,
+                    Class.academic_year_id == StudentGrade.academic_year_id,
+                ]
+            )
         if guardian_id is not None:
             filters.append(Student.guardian_id == guardian_id)
         if teacher_id is not None:
@@ -216,17 +230,12 @@ class GradingRepository:
             .join(Grade.subject)
             .where(*filters)
         )
+        if teacher_id is not None or class_id is not None:
+            statement = statement.join(Student.enrollments).join(Enrollment.class_)
+            count_statement = count_statement.join(Student.enrollments).join(Enrollment.class_)
         if teacher_id is not None:
-            statement = (
-                statement.join(Student.enrollments)
-                .join(Enrollment.class_)
-                .join(Class.class_subjects)
-            )
-            count_statement = (
-                count_statement.join(Student.enrollments)
-                .join(Enrollment.class_)
-                .join(Class.class_subjects)
-            )
+            statement = statement.join(Class.class_subjects)
+            count_statement = count_statement.join(Class.class_subjects)
         statement = (
             statement.distinct()
             .options(
@@ -322,6 +331,8 @@ class GradingRepository:
         academic_year_id: int | None,
         semester: int | None,
         subject_id: int | None,
+        grade_level: int | None,
+        class_id: int | None,
         include_deleted: bool,
         guardian_id: int | None,
     ) -> tuple[list[Exam], int]:
@@ -333,6 +344,19 @@ class GradingRepository:
             filters.append(Exam.semester == semester)
         if subject_id is not None:
             filters.append(Grade.subject_id == subject_id)
+        if grade_level is not None:
+            filters.append(Subject.grade_level == grade_level)
+        if class_id is not None:
+            filters.append(
+                exists(
+                    select(Class.class_id).where(
+                        Class.class_id == class_id,
+                        Class.deleted_at.is_(None),
+                        Class.academic_year_id == Exam.academic_year_id,
+                        Class.grade_level == Subject.grade_level,
+                    )
+                )
+            )
         if guardian_id is not None:
             filters.append(
                 exists(

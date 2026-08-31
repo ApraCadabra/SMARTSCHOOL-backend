@@ -145,6 +145,53 @@ def test_profile_role_consistency_and_user_role_change_rejection(
     assert response.json()["code"] == "PROFILE_ROLE_CONFLICT"
 
 
+def test_creating_teacher_or_guardian_creates_the_required_user_account(
+    client: TestClient,
+    seed_account,
+) -> None:
+    admin = seed_account(permissions=ADMIN_PERMISSIONS)
+    headers = login_headers(client, admin)
+    teacher_role_user = seed_account(
+        email="existing-teacher-role@example.com", role_name="Teacher"
+    )
+    guardian_role_user = seed_account(
+        email="existing-guardian-role@example.com", role_name="Guardian"
+    )
+
+    teacher = client.post(
+        "/api/v1/teachers/create-user",
+        headers=headers,
+        json={
+            "name": "New Teacher",
+            "email": "new-teacher@example.com",
+            "password": "correct horse battery staple",
+            "phone_number": "0912345678",
+        },
+    )
+    assert teacher.status_code == 201, teacher.text
+    assert teacher.json()["user"]["name"] == "New Teacher"
+    assert teacher.json()["user"]["role_id"] == teacher_role_user.role_id
+
+    guardian = client.post(
+        "/api/v1/guardians/create-user",
+        headers=headers,
+        json={
+            "name": "New Guardian",
+            "email": "new-guardian@example.com",
+            "password": "correct horse battery staple",
+        },
+    )
+    assert guardian.status_code == 201, guardian.text
+    assert guardian.json()["user"]["name"] == "New Guardian"
+    assert guardian.json()["user"]["role_id"] == guardian_role_user.role_id
+
+    teacher_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "new-teacher@example.com", "password": "correct horse battery staple"},
+    )
+    assert teacher_login.status_code == 200
+
+
 def test_academic_year_overlap_and_class_active_reference_rules(
     client: TestClient,
     seed_account,

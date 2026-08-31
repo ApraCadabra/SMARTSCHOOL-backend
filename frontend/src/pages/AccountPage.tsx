@@ -52,7 +52,7 @@ export function AccountPage() {
           </div>
           <div className="flex-between">
             <span className="muted">{t('الدور الوظيفي')}</span>
-            <strong>{me?.role.name}</strong>
+            <strong style={{ color: me?.role.color }}>{me?.role.name}</strong>
           </div>
         </div>
       </div>

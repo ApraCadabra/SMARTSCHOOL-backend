@@ -6,7 +6,7 @@ import { RolesApi, UsersApi } from '@/api/endpoints'
 import type { Role, User } from '@/api/types'
 import { Badge, DeletedBadge } from '@/components/ui/Badge'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { DataTable, type Column } from '@/components/ui/DataTable'
+import { DataTable, Pager, type Column } from '@/components/ui/DataTable'
 import { Drawer } from '@/components/ui/Drawer'
 import { Field } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -14,24 +14,20 @@ import { useToast } from '@/components/ui/Toast'
 import { Icon } from '@/icons/Icon'
 import { roleDisplayName } from '@/lib/permissionLabels'
 
-const ROLE_BADGE_TONE: Record<string, 'success' | 'info' | 'accent' | 'neutral'> = {
-  Admin: 'success',
-  Secretary: 'info',
-  Teacher: 'accent',
-  Guardian: 'neutral',
-}
+const USERS_PAGE_SIZE = 25
 
 export function UsersPage() {
   const [showCreate, setShowCreate] = useState(false)
   const [toEdit, setToEdit] = useState<User | null>(null)
   const [toDelete, setToDelete] = useState<User | null>(null)
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const { push } = useToast()
   const queryClient = useQueryClient()
 
   const query = useQuery({
-    queryKey: ['users', search],
-    queryFn: () => UsersApi.list({ page_size: 100, search: search || undefined }),
+    queryKey: ['users', page, search],
+    queryFn: () => UsersApi.list({ page, page_size: USERS_PAGE_SIZE, search: search || undefined }),
   })
   const rolesQuery = useQuery({ queryKey: ['roles'], queryFn: () => RolesApi.list({ page_size: 50 }) })
   const roleOf = (id: number) => rolesQuery.data?.items?.find((r) => r.role_id === id)
@@ -42,6 +38,7 @@ export function UsersPage() {
       queryClient.invalidateQueries({ queryKey: ['users'] })
       push('تم حذف المستخدم', 'success')
       setToDelete(null)
+      if (query.data?.items.length === 1 && page > 1) setPage((current) => current - 1)
     },
     onError: (err) => push(extractApiError(err).message, 'danger'),
   })
@@ -64,7 +61,7 @@ export function UsersPage() {
       render: (u) => {
         const role = roleOf(u.role_id)
         return role ? (
-          <Badge tone={ROLE_BADGE_TONE[role.name] ?? 'neutral'}>{roleDisplayName(role.name)}</Badge>
+          <Badge color={role.color}>{roleDisplayName(role.name)}</Badge>
         ) : (
           <span className="muted">—</span>
         )
@@ -117,7 +114,15 @@ export function UsersPage() {
 
       <div className="card">
         <div className="table-toolbar">
-          <input className="input" placeholder="ابحث بالاسم أو البريد الإلكتروني..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input
+            className="input"
+            placeholder="ابحث بالاسم أو البريد الإلكتروني..."
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value)
+              setPage(1)
+            }}
+          />
         </div>
         <DataTable
           columns={columns}
@@ -126,6 +131,7 @@ export function UsersPage() {
           isLoading={query.isLoading}
           emptyTitle="لا يوجد مستخدمون بعد"
         />
+        {query.data && <Pager meta={query.data.meta} onPageChange={setPage} />}
       </div>
 
       {showCreate && <UserFormDrawer roles={rolesQuery.data?.items ?? []} onClose={() => setShowCreate(false)} />}

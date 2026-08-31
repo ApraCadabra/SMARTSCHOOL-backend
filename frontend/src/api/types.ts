@@ -35,6 +35,7 @@ export interface User {
 export interface Role {
   role_id: number
   name: string
+  color: string
 }
 
 export interface Permission {
@@ -258,8 +259,13 @@ export interface TimetableConflict {
 }
 
 export interface TimetableCommitResult {
+    valid: boolean
+    entries: TimetableEntry[]
+    conflicts: TimetableConflict[]
+}
+
+export interface TimetableValidationResult {
   valid: boolean
-  entries: TimetableEntry[]
   conflicts: TimetableConflict[]
 }
 

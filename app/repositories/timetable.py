@@ -47,6 +47,14 @@ class TimetableRepository:
         )
         return list((await self.session.scalars(statement)).all())
 
+    async def list_timetable_for_validation(self) -> list[Timetable]:
+        statement = (
+            select(Timetable)
+            .options(*self._entry_options())
+            .order_by(Timetable.timetable_id)
+        )
+        return list((await self.session.scalars(statement)).all())
+
     async def list_timetable(
         self,
         *,

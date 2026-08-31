@@ -2,8 +2,15 @@ import { useLocale } from '@/i18n/LocaleContext'
 
 type Tone = 'success' | 'danger' | 'accent' | 'info' | 'neutral'
 
-export function Badge({ tone, children }: { tone: Tone; children: React.ReactNode }) {
-  return <span className={`badge badge--${tone}`}>{children}</span>
+export function Badge({ tone = 'neutral', color, children }: { tone?: Tone; color?: string; children: React.ReactNode }) {
+  return (
+    <span
+      className={`badge badge--${tone}`}
+      style={color ? { color, backgroundColor: `${color}1F` } : undefined}
+    >
+      {children}
+    </span>
+  )
 }
 
 const ATTENDANCE_LABELS: Record<string, { label: string; tone: Tone }> = {

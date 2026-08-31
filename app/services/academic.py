@@ -154,6 +154,8 @@ class AcademicService:
         page_size: int,
         academic_year_id: int | None,
         teacher_id: int | None,
+        grade_level: int | None,
+        search: str | None,
         include_deleted: bool,
     ) -> PagedClasses:
         self._require_admin_for_deleted(actor, include_deleted)
@@ -164,6 +166,8 @@ class AcademicService:
             academic_year_id=academic_year_id,
             supervisor_id=scoped_teacher_id if scoped_teacher_id is not None else teacher_id,
             guardian_id=guardian_id,
+            grade_level=grade_level,
+            search=search,
             include_deleted=include_deleted,
         )
         return PagedClasses(

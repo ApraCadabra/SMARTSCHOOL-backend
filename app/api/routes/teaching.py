@@ -39,6 +39,7 @@ async def list_subjects(
     service: TeachingServiceDependency,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=200)] = 50,
+    grade_level: Annotated[int | None, Query(ge=1)] = None,
     search: Annotated[str | None, Query(max_length=200)] = None,
     include_deleted: bool = False,
 ) -> PagedSubjects:
@@ -46,6 +47,7 @@ async def list_subjects(
         principal,
         page=page,
         page_size=page_size,
+        grade_level=grade_level,
         search=search,
         include_deleted=include_deleted,
     )

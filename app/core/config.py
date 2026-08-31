@@ -10,6 +10,21 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 DEFAULT_SECRET_KEY = "dev-only-change-me-0123456789abcdef0123456789abcdef"
 
 
+def _default_font_path(*candidates: str) -> Path:
+    return next((Path(path) for path in candidates if Path(path).is_file()), Path(candidates[0]))
+
+
+DEFAULT_REPORT_ARABIC_FONT_PATH = _default_font_path(
+    "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
+    "/usr/share/fonts/google-droid-sans-fonts/DroidKufi-Regular.ttf",
+    "/usr/share/fonts/google-noto-vf/NotoSansArabic[wght].ttf",
+)
+DEFAULT_REPORT_LATIN_FONT_PATH = _default_font_path(
+    "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+    "/usr/share/fonts/google-noto-vf/NotoSans[wght].ttf",
+)
+
+
 class Settings(BaseSettings):
     """Runtime configuration for the application."""
 
@@ -30,7 +45,8 @@ class Settings(BaseSettings):
     guardian_role_name: str = Field(default="Guardian", min_length=1, max_length=50)
     attachment_storage_dir: Path = Path("/tmp/smartschool-attachments")
     attachment_max_size_bytes: int = Field(default=10 * 1024 * 1024, gt=0)
-    report_font_path: Path = Path("/usr/share/fonts/google-noto-vf/NotoSans[wght].ttf")
+    report_font_path: Path = DEFAULT_REPORT_ARABIC_FONT_PATH
+    report_latin_font_path: Path = DEFAULT_REPORT_LATIN_FONT_PATH
     sql_echo: bool = False
     log_level: Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"] = "INFO"
 
@@ -67,6 +83,11 @@ class Settings(BaseSettings):
     @field_validator("report_font_path")
     @classmethod
     def normalize_report_font_path(cls, value: Path) -> Path:
+        return value.expanduser().resolve()
+
+    @field_validator("report_latin_font_path")
+    @classmethod
+    def normalize_report_latin_font_path(cls, value: Path) -> Path:
         return value.expanduser().resolve()
 
     @model_validator(mode="after")

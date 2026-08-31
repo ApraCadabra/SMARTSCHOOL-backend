@@ -128,6 +128,65 @@ def test_subject_uniqueness_soft_delete_restore_and_assignment_grade_guards(
     assert restored.json()["deleted_at"] is None
 
 
+def test_subject_and_class_list_grade_filters_are_paginated(
+    client: TestClient,
+    seed_account,
+) -> None:
+    admin = seed_account(permissions=ADMIN_PERMISSIONS)
+    headers = login_headers(client, admin)
+    create_subject(client, headers, grade_level=7, name="Mathematics")
+    create_subject(client, headers, grade_level=7, name="Science")
+    create_subject(client, headers, grade_level=8, name="Mathematics")
+
+    first_subject_page = client.get(
+        "/api/v1/subjects",
+        headers=headers,
+        params={"grade_level": 7, "page": 1, "page_size": 1},
+    )
+    assert first_subject_page.status_code == 200
+    assert first_subject_page.json()["meta"] == {
+        "page": 1,
+        "page_size": 1,
+        "total_items": 2,
+        "total_pages": 2,
+    }
+    second_subject_page = client.get(
+        "/api/v1/subjects",
+        headers=headers,
+        params={"grade_level": 7, "page": 2, "page_size": 1},
+    )
+    assert second_subject_page.status_code == 200
+    assert (
+        second_subject_page.json()["items"][0]["subject_id"]
+        != first_subject_page.json()["items"][0]["subject_id"]
+    )
+
+    teacher_user = seed_account(email="teacher@example.com", role_name="Teacher")
+    teacher_id = create_teacher(client, headers, teacher_user.user_id)
+    year_id = create_academic_year(client, headers, "2026/2027", "2026-09-01", "2027-06-30")
+    create_class(client, headers, year_id, teacher_id, "7A")
+    grade_eight_class = client.post(
+        "/api/v1/classes",
+        headers=headers,
+        json={
+            "academic_year_id": year_id,
+            "supervisor_id": teacher_id,
+            "name": "8A",
+            "grade_level": 8,
+        },
+    )
+    assert grade_eight_class.status_code == 201, grade_eight_class.text
+
+    filtered_classes = client.get(
+        "/api/v1/classes",
+        headers=headers,
+        params={"grade_level": 8, "search": "8a", "page_size": 1},
+    )
+    assert filtered_classes.status_code == 200
+    assert filtered_classes.json()["meta"]["total_items"] == 1
+    assert [row["name"] for row in filtered_classes.json()["items"]] == ["8A"]
+
+
 def test_class_subject_rejects_mismatches_and_duplicate_assignments(
     client: TestClient,
     seed_account,

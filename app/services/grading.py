@@ -43,6 +43,7 @@ class GradingService:
         page: int,
         page_size: int,
         subject_id: int | None,
+        grade_level: int | None,
         search: str | None = None,
         include_deleted: bool,
     ) -> PagedGrades:
@@ -51,6 +52,7 @@ class GradingService:
             offset=(page - 1) * page_size,
             limit=page_size,
             subject_id=subject_id,
+            grade_level=grade_level,
             search=search,
             include_deleted=include_deleted,
         )
@@ -166,6 +168,8 @@ class GradingService:
         page_size: int,
         student_id: int | None,
         subject_id: int | None,
+        grade_level: int | None,
+        class_id: int | None,
         academic_year_id: int | None,
         semester: int | None,
         include_deleted: bool,
@@ -177,6 +181,8 @@ class GradingService:
             limit=page_size,
             student_id=student_id,
             subject_id=subject_id,
+            grade_level=grade_level,
+            class_id=class_id,
             academic_year_id=academic_year_id,
             semester=semester,
             grade_id=None,
@@ -393,6 +399,8 @@ class GradingService:
         academic_year_id: int | None,
         semester: int | None,
         subject_id: int | None,
+        grade_level: int | None,
+        class_id: int | None,
         include_deleted: bool,
     ) -> PagedExams:
         self._require_admin_for_deleted(actor, include_deleted)
@@ -403,6 +411,8 @@ class GradingService:
             academic_year_id=academic_year_id,
             semester=semester,
             subject_id=subject_id,
+            grade_level=grade_level,
+            class_id=class_id,
             include_deleted=include_deleted,
             guardian_id=guardian,
         )

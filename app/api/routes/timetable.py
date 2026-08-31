@@ -16,6 +16,7 @@ from app.schemas.timetable import (
     TimetableGenerateRequest,
     TimetableGenerationResult,
     TimetableUpdateRequest,
+    TimetableValidationResult,
 )
 from app.services.auth import Principal
 from app.services.timetable import TimetableService
@@ -65,6 +66,18 @@ async def commit_timetable_draft(
     service: TimetableServiceDependency,
 ) -> TimetableCommitResult:
     return await service.commit_timetable_draft(data, principal)
+
+
+@router.get(
+    "/timetable/validation",
+    response_model=TimetableValidationResult,
+    tags=["Timetable"],
+)
+async def validate_current_timetable(
+    principal: TimetableManagePrincipal,
+    service: TimetableServiceDependency,
+) -> TimetableValidationResult:
+    return await service.validate_current_timetable(principal)
 
 
 @router.post("/timetable/generate", response_model=TimetableGenerationResult, tags=["Timetable"])

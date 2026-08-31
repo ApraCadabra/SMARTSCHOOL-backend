@@ -7,17 +7,28 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
+from app.core.security import hash_password
 from app.models.people import Guardian, Student, Teacher
+from app.models.user import User
 from app.repositories.academic import AcademicRepository
 from app.repositories.audit_logs import AuditLogRepository
 from app.repositories.people import PeopleRepository
+from app.repositories.rbac import RoleRepository
 from app.repositories.users import UserRepository
 from app.schemas.enrollment import EnrollmentCreateRequest
-from app.schemas.guardian import GuardianCreateRequest, GuardianUpdateRequest
+from app.schemas.guardian import (
+    GuardianCreateRequest,
+    GuardianUpdateRequest,
+    GuardianUserCreateRequest,
+)
 from app.schemas.page import PagedGuardians, PagedStudents, PagedTeachers
 from app.schemas.student import StudentCreateRequest, StudentUpdateRequest
-from app.schemas.teacher import TeacherCreateRequest, TeacherUpdateRequest
-from app.services.auth import Principal
+from app.schemas.teacher import (
+    TeacherCreateRequest,
+    TeacherUpdateRequest,
+    TeacherUserCreateRequest,
+)
+from app.services.auth import Principal, normalize_email
 from app.services.pagination import pagination_meta
 
 
@@ -28,6 +39,7 @@ class PeopleService:
         self.people = PeopleRepository(session)
         self.academic = AcademicRepository(session)
         self.users = UserRepository(session)
+        self.roles = RoleRepository(session)
         self.audit_logs = AuditLogRepository(session)
 
     async def list_teachers(
@@ -72,6 +84,22 @@ class PeopleService:
         )
         if await self.people.get_teacher_by_user(data.user_id, include_deleted=True):
             raise ConflictError("User already has a teacher profile", code="TEACHER_USER_CONFLICT")
+        try:
+            teacher = await self.people.add_teacher(Teacher(user_id=user.user_id))
+        except IntegrityError as exc:
+            raise ConflictError(
+                "User already has a teacher profile", code="TEACHER_USER_CONFLICT"
+            ) from exc
+        await self._audit(
+            "TEACHER_CREATED", actor, "teachers", teacher.teacher_id, {"user_id": user.user_id}
+        )
+        return teacher
+
+    async def create_teacher_with_user(
+        self, data: TeacherUserCreateRequest, actor: Principal
+    ) -> Teacher:
+        user = await self._create_profile_user(data, self.settings.teacher_role_name, "Teacher")
+        await self._audit("USER_CREATED", actor, "users", user.user_id, {"role_id": user.role_id})
         try:
             teacher = await self.people.add_teacher(Teacher(user_id=user.user_id))
         except IntegrityError as exc:
@@ -201,6 +229,22 @@ class PeopleService:
             "guardians",
             guardian.guardian_id,
             {"user_id": user.user_id},
+        )
+        return guardian
+
+    async def create_guardian_with_user(
+        self, data: GuardianUserCreateRequest, actor: Principal
+    ) -> Guardian:
+        user = await self._create_profile_user(data, self.settings.guardian_role_name, "Guardian")
+        await self._audit("USER_CREATED", actor, "users", user.user_id, {"role_id": user.role_id})
+        try:
+            guardian = await self.people.add_guardian(Guardian(user_id=user.user_id))
+        except IntegrityError as exc:
+            raise ConflictError(
+                "User already has a guardian profile", code="GUARDIAN_USER_CONFLICT"
+            ) from exc
+        await self._audit(
+            "GUARDIAN_CREATED", actor, "guardians", guardian.guardian_id, {"user_id": user.user_id}
         )
         return guardian
 
@@ -456,6 +500,31 @@ class PeopleService:
                 code="PROFILE_ROLE_CONFLICT",
             )
         return user
+
+    async def _create_profile_user(
+        self,
+        data: TeacherUserCreateRequest | GuardianUserCreateRequest,
+        role_name: str,
+        label: str,
+    ) -> User:
+        role = await self.roles.get_by_name(role_name)
+        if role is None:
+            raise NotFoundError(f"{label} role not found", code="ROLE_NOT_FOUND")
+        email = normalize_email(str(data.email))
+        if await self.users.active_email_exists(email):
+            raise ConflictError("Email is already in use", code="EMAIL_CONFLICT")
+        try:
+            return await self.users.add(
+                User(
+                    role_id=role.role_id,
+                    email=email,
+                    password_hash=hash_password(data.password),
+                    phone_number=data.phone_number,
+                    name=data.name,
+                )
+            )
+        except IntegrityError as exc:
+            raise ConflictError("Email is already in use", code="EMAIL_CONFLICT") from exc
 
     async def _get_active_teacher_for_update(self, teacher_id: int) -> Teacher:
         teacher = await self.people.get_teacher(teacher_id, for_update=True)

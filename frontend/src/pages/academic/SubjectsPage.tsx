@@ -6,22 +6,30 @@ import { SubjectsApi } from '@/api/endpoints'
 import type { Subject } from '@/api/types'
 import { useAuth } from '@/auth/AuthContext'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { DataTable, type Column } from '@/components/ui/DataTable'
+import { DataTable, Pager, type Column } from '@/components/ui/DataTable'
 import { Drawer } from '@/components/ui/Drawer'
 import { Field } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { useToast } from '@/components/ui/Toast'
 import { Icon } from '@/icons/Icon'
+import { gradeLevelLabel } from '@/lib/format'
+
+const GRADE_LEVELS = Array.from({ length: 12 }, (_, index) => index + 1)
 
 export function SubjectsPage() {
   const { can, isAdmin } = useAuth()
   const [showCreate, setShowCreate] = useState(false)
+  const [page, setPage] = useState(1)
+  const [gradeLevel, setGradeLevel] = useState<number | null>(null)
   const [toEdit, setToEdit] = useState<Subject | null>(null)
   const [toDelete, setToDelete] = useState<Subject | null>(null)
   const { push } = useToast()
   const queryClient = useQueryClient()
 
-  const query = useQuery({ queryKey: ['subjects'], queryFn: () => SubjectsApi.list({ page_size: 100 }) })
+  const query = useQuery({
+    queryKey: ['subjects', page, gradeLevel],
+    queryFn: () => SubjectsApi.list({ page, page_size: 25, grade_level: gradeLevel ?? undefined }),
+  })
 
   const removeMutation = useMutation({
     mutationFn: (id: number) => SubjectsApi.remove(id),
@@ -35,7 +43,7 @@ export function SubjectsPage() {
 
   const columns: Column<Subject>[] = [
     { key: 'name', header: 'المادة', render: (s) => <strong>{s.name}</strong> },
-    { key: 'grade', header: 'الصف', render: (s) => s.grade_level },
+    { key: 'grade', header: 'الصف', render: (s) => gradeLevelLabel(s.grade_level) },
     { key: 'total', header: 'الدرجة الكلية', render: (s) => <span className="mono-num">{s.total_grade}</span> },
     { key: 'sessions', header: 'عدد الحصص أسبوعياً', render: (s) => s.number_of_sessions },
     {
@@ -71,7 +79,25 @@ export function SubjectsPage() {
         }
       />
 
-      <DataTable columns={columns} rows={query.data?.items ?? []} rowKey={(s) => s.subject_id} isLoading={query.isLoading} emptyTitle="لا توجد مواد دراسية بعد" />
+      <div className="card">
+        <div className="table-toolbar">
+          <select
+            className="input"
+            value={gradeLevel ?? ''}
+            onChange={(event) => {
+              setGradeLevel(event.target.value ? Number(event.target.value) : null)
+              setPage(1)
+            }}
+          >
+            <option value="">كل الصفوف</option>
+            {GRADE_LEVELS.map((level) => (
+              <option key={level} value={level}>{gradeLevelLabel(level)}</option>
+            ))}
+          </select>
+        </div>
+        <DataTable columns={columns} rows={query.data?.items ?? []} rowKey={(s) => s.subject_id} isLoading={query.isLoading} emptyTitle="لا توجد مواد دراسية بعد" />
+        {query.data && <Pager meta={query.data.meta} onPageChange={setPage} />}
+      </div>
 
       {showCreate && <SubjectFormDrawer onClose={() => setShowCreate(false)} />}
       {toEdit && <SubjectFormDrawer subject={toEdit} onClose={() => setToEdit(null)} />}

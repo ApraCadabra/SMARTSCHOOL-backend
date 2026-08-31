@@ -45,6 +45,7 @@ class TeachingService:
         *,
         page: int,
         page_size: int,
+        grade_level: int | None,
         search: str | None,
         include_deleted: bool,
     ) -> PagedSubjects:
@@ -52,6 +53,7 @@ class TeachingService:
         rows, total = await self.teaching.list_subjects(
             offset=(page - 1) * page_size,
             limit=page_size,
+            grade_level=grade_level,
             search=search,
             include_deleted=include_deleted,
         )
@@ -270,26 +272,6 @@ class TeachingService:
             for_update=True,
         )
         self._validate_assignment_grade_level(class_.grade_level, subject.grade_level)
-        for timetable_entry in await self.timetable.list_timetable_for_class_subject(
-            class_subject.class_subject_id
-        ):
-            if not await self.timetable.teacher_is_available(
-                teacher.teacher_id, timetable_entry.session_id
-            ):
-                raise ConflictError(
-                    "Updated teacher is not available for a current timetable session",
-                    code="TEACHER_UNAVAILABLE",
-                )
-            if await self.timetable.entry_has_conflict(
-                session_id=timetable_entry.session_id,
-                class_id=class_.class_id,
-                teacher_id=teacher.teacher_id,
-                exclude_timetable_ids={timetable_entry.timetable_id},
-            ):
-                raise ConflictError(
-                    "Updated assignment conflicts with the current timetable",
-                    code="TIMETABLE_SLOT_CONFLICT",
-                )
         changes: dict[str, object] = {}
         for field_name, value in (
             ("class_id", class_.class_id),

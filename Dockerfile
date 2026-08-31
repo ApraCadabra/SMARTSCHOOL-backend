@@ -28,7 +28,8 @@ RUN chmod +x /entrypoint.sh
 USER appuser
 
 ENV SMARTSCHOOL_ATTACHMENT_STORAGE_DIR=/app/private_uploads \
-    SMARTSCHOOL_REPORT_FONT_PATH=/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf
+    SMARTSCHOOL_REPORT_FONT_PATH=/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf \
+    SMARTSCHOOL_REPORT_LATIN_FONT_PATH=/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf
 
 EXPOSE 8000
 

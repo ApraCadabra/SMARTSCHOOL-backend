@@ -335,11 +335,14 @@ class AttendanceService:
             raise ForbiddenError("Teacher may access only supervised class attendance")
 
     async def _authorize_class_attendance_write(self, actor: Principal, class_: Class) -> None:
-        guardian, teacher = await self._attendance_scope(actor)
-        if guardian is not None:
-            raise ForbiddenError("Guardians cannot submit class attendance")
-        if teacher is not None and class_.supervisor_id != teacher:
-            raise ForbiddenError("Teacher may submit attendance only for supervised classes")
+        if actor.user.role.name == "Admin":
+            return
+
+        teacher = await self.people.get_teacher_by_user(actor.user.user_id)
+        if teacher is None or class_.supervisor_id != teacher.teacher_id:
+            raise ForbiddenError(
+                "Only the class supervisor or an administrator may submit class attendance"
+            )
 
     async def _authorize_student_attendance_read(
         self,

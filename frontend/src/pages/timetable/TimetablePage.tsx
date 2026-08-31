@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { extractApiError } from '@/api/client'
-import { ClassSubjectsApi, DaysApi, SessionsApi, TimetableApi } from '@/api/endpoints'
-import type { TimetableConflict, TimetableEntry, WeekDay } from '@/api/types'
+import { AcademicYearsApi, ClassesApi, ClassSubjectsApi, DaysApi, SessionsApi, TimetableApi } from '@/api/endpoints'
+import type { ClassSubject, SchoolClass, SchoolDay, Session, TimetableConflict, TimetableEntry, WeekDay } from '@/api/types'
 import { useAuth } from '@/auth/AuthContext'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { Drawer } from '@/components/ui/Drawer'
@@ -16,7 +16,7 @@ import { fetchAllPages } from '@/lib/fetchAll'
 import { formatTime, weekdayLabel } from '@/lib/format'
 import { loadClassOptions } from '@/lib/pickers'
 import { useDirectory } from '@/lib/useDirectory'
-import { localize } from '@/i18n/LocaleContext'
+import { getActiveLanguage, localize } from '@/i18n/LocaleContext'
 
 type Tab = 'grid' | 'sessions'
 
@@ -64,6 +64,7 @@ function GridTab() {
   const [classFilter, setClassFilter] = useState<SearchOption | null>(null)
   const [selectedTimetableIds, setSelectedTimetableIds] = useState<number[]>([])
   const [draftSessions, setDraftSessions] = useState<Record<number, number>>({})
+  const canManage = isAdmin || can('timetable.manage')
 
   const daysQuery = useQuery({ queryKey: ['days'], queryFn: () => DaysApi.list() })
   const sessionsQuery = useQuery({ queryKey: ['sessions'], queryFn: () => SessionsApi.list({ page_size: 100 }) })
@@ -71,9 +72,30 @@ function GridTab() {
     queryKey: ['timetable', classFilter?.value ?? null],
     queryFn: () => fetchAllPages((page, page_size) => TimetableApi.list({ page, page_size, class_id: classFilter?.value })),
   })
+  const validationQuery = useQuery({
+    queryKey: ['timetable-validation'],
+    queryFn: () => TimetableApi.validate(),
+    enabled: canManage,
+  })
+  const exportTimetableQuery = useQuery({
+    queryKey: ['timetable-export'],
+    queryFn: () => fetchAllPages((page, page_size) => TimetableApi.list({ page, page_size })),
+  })
   const classSubjectsQuery = useQuery({
     queryKey: ['class-subjects-all'],
     queryFn: () => fetchAllPages((page, page_size) => ClassSubjectsApi.list({ page, page_size })),
+  })
+  const exportClassesQuery = useQuery({
+    queryKey: ['timetable-export-classes'],
+    queryFn: async () => {
+      const years = await AcademicYearsApi.list({ page: 1, page_size: 1 })
+      const academicYear = years.items[0]
+      if (!academicYear) return { academicYear: null, classes: [] }
+      const classes = await fetchAllPages((page, page_size) =>
+        ClassesApi.list({ page, page_size, academic_year_id: academicYear.academic_year_id }),
+      )
+      return { academicYear, classes }
+    },
   })
 
   const generateMutation = useMutation({
@@ -83,6 +105,7 @@ function GridTab() {
       if (commit && result.valid) {
         push('تم توليد الجدول الدراسي واعتماده', 'success')
         queryClient.invalidateQueries({ queryKey: ['timetable'] })
+        queryClient.invalidateQueries({ queryKey: ['timetable-validation'] })
       } else if (result.valid) {
         push('لا توجد تعارضات — يمكنك الاعتماد الآن', 'success')
       } else {
@@ -108,6 +131,7 @@ function GridTab() {
       setDraftSessions({})
       setCommitConflicts(null)
       queryClient.invalidateQueries({ queryKey: ['timetable'] })
+      queryClient.invalidateQueries({ queryKey: ['timetable-validation'] })
       push('تم حفظ تعديلات الجدول الدراسي', 'success')
     },
     onError: (err) => push(extractApiError(err).message, 'danger'),
@@ -141,7 +165,7 @@ function GridTab() {
     timetable_id: Number(timetable_id),
     session_id,
   }))
-  const canManage = isAdmin || can('timetable.manage')
+  const persistedConflicts = validationQuery.data?.conflicts ?? []
 
   function selectForSwap(timetableId: number) {
     if (selectedTimetableIds.includes(timetableId)) {
@@ -201,6 +225,34 @@ function GridTab() {
 
   const isLoading = daysQuery.isLoading || sessionsQuery.isLoading || timetableQuery.isLoading
 
+  function exportPdf() {
+    const exportData = exportClassesQuery.data
+    if (!exportData?.academicYear || exportData.classes.length === 0) {
+      push('لا توجد فصول دراسية في العام الأكاديمي الحالي لتصديرها.', 'danger')
+      return
+    }
+    const exportEntries = exportTimetableQuery.data ?? []
+    if (exportEntries.length === 0) {
+      push('لا توجد بيانات جدول جاهزة للتصدير.', 'danger')
+      return
+    }
+    const opened = openTimetablePrintView({
+      academicYearName: exportData.academicYear.name,
+      days: sortedDays,
+      sessions,
+      classes: exportData.classes,
+      entries: exportEntries,
+      classSubjects: classSubjectsQuery.data ?? [],
+      subjectName,
+      teacherName,
+    })
+    if (!opened) {
+      push('تعذر فتح نافذة التصدير. اسمح بالنوافذ المنبثقة ثم حاول مجدداً.', 'danger')
+      return
+    }
+    push('ستفتح نافذة الطباعة؛ اختر «حفظ بصيغة PDF» لإتمام التصدير.', 'success')
+  }
+
   return (
     <div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 16 }}>
@@ -216,6 +268,15 @@ function GridTab() {
           />
         </div>
         {classFilter && <button className="btn btn--ghost btn--sm" onClick={() => setClassFilter(null)}>كل الفصول</button>}
+        <button
+          className="btn btn--secondary btn--sm"
+          onClick={exportPdf}
+          disabled={isLoading || exportClassesQuery.isLoading || exportTimetableQuery.isLoading || draftChanges.length > 0}
+          title={draftChanges.length > 0 ? 'احفظ التعديلات اليدوية قبل التصدير' : undefined}
+        >
+          <Icon name="download" width={14} height={14} />
+          تصدير PDF
+        </button>
       </div>
 
       {canManage && (
@@ -271,6 +332,13 @@ function GridTab() {
             <Icon name="edit" width={14} height={14} />
             تبديل الحصتين المحددتين
           </button>
+        </div>
+      )}
+
+      {persistedConflicts.length > 0 && (
+        <div className="banner banner--danger" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4, marginBottom: 16 }}>
+          <strong>يوجد تعارض في الجدول الحالي يجب حله:</strong>
+          {persistedConflicts.map((conflict, index) => <span key={`${conflict.conflict_type}-${conflict.session_id}-${index}`}>{describeConflict(conflict)}</span>)}
         </div>
       )}
 
@@ -400,83 +468,99 @@ function GridTab() {
   )
 }
 
-function TimetableEntryDrawer({
-  entry,
-  session,
-  initialClassSubjectLabel,
-  sessions,
+function openTimetablePrintView({
+  academicYearName,
   days,
-  onClose,
+  sessions,
+  classes,
+  entries,
+  classSubjects,
+  subjectName,
+  teacherName,
 }: {
-  entry?: TimetableEntry
-  session: Session | null
-  initialClassSubjectLabel?: string
-  sessions: Session[]
+  academicYearName: string
   days: SchoolDay[]
-  onClose: () => void
-}) {
-  const { push } = useToast()
-  const queryClient = useQueryClient()
-  const isEdit = Boolean(entry)
-  const [classSubject, setClassSubject] = useState<SearchOption | null>(
-    entry ? { value: entry.class_subject_id, label: initialClassSubjectLabel ?? `#${entry.class_subject_id}` } : null,
-  )
-  const [sessionId, setSessionId] = useState<number | ''>(session?.session_id ?? '')
-  const [error, setError] = useState<string | null>(null)
+  sessions: Session[]
+  classes: SchoolClass[]
+  entries: TimetableEntry[]
+  classSubjects: ClassSubject[]
+  subjectName: (id: number) => string
+  teacherName: (id: number) => string
+}): boolean {
+  const printWindow = window.open('', '_blank')
+  if (!printWindow) return false
 
-  const sessionLabel = (s: Session) => {
-    const day = days.find((d) => d.day_id === s.day_id)
-    return `${day ? weekdayLabel(day.day) : ''} · ${formatTime(s.start_time)}–${formatTime(s.end_time)}`
+  const classIds = new Set(classes.map((item) => item.class_id))
+  const assignmentById = new Map(classSubjects.map((item) => [item.class_subject_id, item]))
+  const entriesBySessionAndClass = new Map<number, Map<number, TimetableEntry[]>>()
+  for (const entry of entries) {
+    const assignment = assignmentById.get(entry.class_subject_id)
+    if (!assignment || !classIds.has(assignment.class_id)) continue
+    const rows = entriesBySessionAndClass.get(entry.session_id) ?? new Map<number, TimetableEntry[]>()
+    rows.set(assignment.class_id, [...(rows.get(assignment.class_id) ?? []), entry])
+    entriesBySessionAndClass.set(entry.session_id, rows)
   }
-  const sortedSessions = [...sessions].sort((a, b) => a.session_id - b.session_id)
 
-  const mutation = useMutation({
-    mutationFn: () =>
-      isEdit
-        ? TimetableApi.update(entry!.timetable_id, { session_id: Number(sessionId), class_subject_id: classSubject!.value })
-        : TimetableApi.create({ session_id: Number(sessionId), class_subject_id: classSubject!.value }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['timetable'] })
-      push(isEdit ? 'تم تحديث الحصة' : 'تمت إضافة الحصة إلى الجدول', 'success')
-      onClose()
-    },
-    onError: (err) => {
-      const apiError = extractApiError(err)
-      setError((apiError.code && ENTRY_ERROR_LABELS[apiError.code]) || apiError.message)
-    },
+  const dayById = new Map(days.map((day) => [day.day_id, day]))
+  const orderedSessions = [...sessions].sort((left, right) => {
+    const leftDay = WEEK_ORDER.indexOf(dayById.get(left.day_id)?.day ?? 'SUNDAY')
+    const rightDay = WEEK_ORDER.indexOf(dayById.get(right.day_id)?.day ?? 'SUNDAY')
+    return leftDay - rightDay || left.start_time.localeCompare(right.start_time) || left.session_id - right.session_id
   })
+  const language = getActiveLanguage()
+  const escape = (value: string) => value.replace(/[&<>'"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[character]!)
+  const tableRows = orderedSessions.map((session) => {
+    const assignments = entriesBySessionAndClass.get(session.session_id)
+    const cells = classes.map((classItem) => {
+      const entriesForClass = assignments?.get(classItem.class_id) ?? []
+      if (entriesForClass.length === 0) return '<td>—</td>'
+      const labels = entriesForClass.map((entry) => {
+        const assignment = assignmentById.get(entry.class_subject_id)!
+        return `<strong>${escape(subjectName(assignment.subject_id))}</strong><br><span>${escape(teacherName(assignment.teacher_id))}</span>`
+      })
+      return `<td>${labels.join('<hr>')}</td>`
+    })
+    return `<tr><th>${escape(weekdayLabel(dayById.get(session.day_id)?.day ?? '—'))}</th><th>${escape(`${formatTime(session.start_time)}–${formatTime(session.end_time)}`)}</th>${cells.join('')}</tr>`
+  }).join('')
+  const title = localize('الجدول الدراسي')
+  const dayHeader = localize('اليوم')
+  const sessionHeader = localize('الحصة')
+  const yearHeader = localize('العام الدراسي')
 
-  return (
-    <Drawer
-      title={isEdit ? 'تعديل حصة في الجدول' : 'إضافة حصة إلى الجدول'}
-      onClose={onClose}
-      footer={
-        <>
-          <button className="btn btn--secondary" onClick={onClose}>
-            إلغاء
-          </button>
-          <button className="btn btn--primary" disabled={!classSubject || !sessionId || mutation.isPending} onClick={() => mutation.mutate()}>
-            {mutation.isPending ? 'جارٍ الحفظ...' : 'حفظ'}
-          </button>
-        </>
-      }
-    >
-      {error && <div className="banner banner--danger">{error}</div>}
-      <Field label="الفصل والمادة">
-        <SearchSelect value={classSubject} onChange={setClassSubject} loadOptions={loadClassSubjectOptions} placeholder="اختر الفصل والمادة" />
-      </Field>
-      <Field label="الموعد" hint={isEdit ? 'يمكن نقل الحصة إلى يوم أو وقت آخر' : undefined}>
-        <select className="input" value={sessionId} onChange={(e) => setSessionId(Number(e.target.value))}>
-          <option value="">اختر الموعد</option>
-          {sortedSessions.map((s) => (
-            <option key={s.session_id} value={s.session_id}>
-              {sessionLabel(s)}
-            </option>
-          ))}
-        </select>
-      </Field>
-    </Drawer>
-  )
+  printWindow.document.write(`<!doctype html>
+<html lang="${language}" dir="${language === 'ar' ? 'rtl' : 'ltr'}">
+  <head>
+    <meta charset="utf-8">
+    <title>${escape(title)} — ${escape(academicYearName)}</title>
+    <style>
+      @page { size: A3 landscape; margin: 10mm; }
+      * { box-sizing: border-box; }
+      body { font-family: Arial, sans-serif; color: #172033; margin: 0; }
+      h1 { font-size: 20px; margin: 0 0 4px; }
+      p { margin: 0 0 16px; color: #4b5568; }
+      table { width: 100%; border-collapse: collapse; font-size: 9px; }
+      th, td { border: 1px solid #9ba7ba; padding: 6px; text-align: start; vertical-align: top; min-width: 72px; }
+      thead th { background: #e8eef9; font-weight: 700; }
+      tbody th { background: #f6f8fc; white-space: nowrap; }
+      td span { color: #4b5568; font-size: 8px; }
+      td hr { border: 0; border-top: 1px solid #d7deea; margin: 5px 0; }
+      thead { display: table-header-group; }
+      tr { break-inside: avoid; page-break-inside: avoid; }
+    </style>
+  </head>
+  <body>
+    <h1>${escape(title)}</h1>
+    <p>${escape(yearHeader)}: ${escape(academicYearName)}</p>
+    <table>
+      <thead><tr><th>${escape(dayHeader)}</th><th>${escape(sessionHeader)}</th>${classes.map((classItem) => `<th>${escape(classItem.name)}</th>`).join('')}</tr></thead>
+      <tbody>${tableRows}</tbody>
+    </table>
+  </body>
+</html>`)
+  printWindow.document.close()
+  printWindow.focus()
+  window.setTimeout(() => printWindow.print(), 250)
+  return true
 }
 
 function SessionsTab() {

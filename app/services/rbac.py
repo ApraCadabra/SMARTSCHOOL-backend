@@ -35,10 +35,10 @@ class RBACService:
             raise NotFoundError("Role not found", code="ROLE_NOT_FOUND")
         return role
 
-    async def create_role(self, name: str, actor: Principal) -> Role:
+    async def create_role(self, name: str, color: str, actor: Principal) -> Role:
         if await self.roles.get_by_name(name) is not None:
             raise ConflictError("Role name already exists", code="ROLE_NAME_CONFLICT")
-        role = Role(name=name)
+        role = Role(name=name, color=color)
         try:
             await self.roles.add(role)
         except IntegrityError as exc:
@@ -46,13 +46,20 @@ class RBACService:
         await self._audit_security("ROLE_CREATED", actor, "roles", role.role_id)
         return role
 
-    async def update_role(self, role_id: int, name: str, actor: Principal) -> Role:
+    async def update_role(
+        self, role_id: int, name: str | None, color: str | None, actor: Principal
+    ) -> Role:
         role = await self.get_role(role_id)
-        duplicate = await self.roles.get_by_name(name)
-        if duplicate is not None and duplicate.role_id != role.role_id:
-            raise ConflictError("Role name already exists", code="ROLE_NAME_CONFLICT")
+        if name is not None:
+            duplicate = await self.roles.get_by_name(name)
+            if duplicate is not None and duplicate.role_id != role.role_id:
+                raise ConflictError("Role name already exists", code="ROLE_NAME_CONFLICT")
         old_name = role.name
-        role.name = name
+        old_color = role.color
+        if name is not None:
+            role.name = name
+        if color is not None:
+            role.color = color
         try:
             await self.session.flush()
         except IntegrityError as exc:
@@ -65,7 +72,12 @@ class RBACService:
             actor,
             "roles",
             role.role_id,
-            {"old_name": old_name, "new_name": name},
+            {
+                "old_name": old_name,
+                "new_name": role.name,
+                "old_color": old_color,
+                "new_color": role.color,
+            },
         )
         return role
 

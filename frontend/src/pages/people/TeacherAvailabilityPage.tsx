@@ -5,13 +5,12 @@ import { extractApiError } from '@/api/client'
 import { DaysApi, SessionsApi, TeachersApi } from '@/api/endpoints'
 import type { SchoolDay, Session, Teacher, TeacherAvailability, WeekDay } from '@/api/types'
 import { useAuth } from '@/auth/AuthContext'
-import { DataTable, type Column } from '@/components/ui/DataTable'
+import { DataTable, Pager, type Column } from '@/components/ui/DataTable'
 import { Drawer } from '@/components/ui/Drawer'
 import { Field } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { useToast } from '@/components/ui/Toast'
 import { Icon } from '@/icons/Icon'
-import { fetchAllPages } from '@/lib/fetchAll'
 import { formatTime, weekdayLabel } from '@/lib/format'
 
 const WEEK_ORDER: WeekDay[] = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY']
@@ -30,6 +29,7 @@ export function TeacherAvailabilityPage() {
   const queryClient = useQueryClient()
   const [editor, setEditor] = useState<'add' | number | null>(null)
   const [dayId, setDayId] = useState<number | null>(null)
+  const [page, setPage] = useState(1)
 
   const daysQuery = useQuery({ queryKey: ['days'], queryFn: () => DaysApi.list() })
   const sessionsQuery = useQuery({ queryKey: ['sessions'], queryFn: () => SessionsApi.list({ page_size: 200 }) })
@@ -39,16 +39,16 @@ export function TeacherAvailabilityPage() {
     enabled: !isAdmin,
   })
   const allAvailabilityQuery = useQuery({
-    queryKey: ['teacher-availability', 'all', dayId],
+    queryKey: ['teacher-availability', 'all', page, dayId],
     enabled: isAdmin,
-    queryFn: async (): Promise<AvailabilityOverview[]> => {
-      const teachers = await fetchAllPages((page, pageSize) => TeachersApi.list({ page, page_size: pageSize }))
+    queryFn: async () => {
+      const teachers = await TeachersApi.list({ page, page_size: 25 })
       return Promise.all(
-        teachers.map(async (teacher) => ({
+        teachers.items.map(async (teacher) => ({
           teacher,
           availability: await TeachersApi.availability(teacher.teacher_id, dayId ?? undefined),
         })),
-      )
+      ).then((items) => ({ items, meta: teachers.meta }))
     },
   })
 
@@ -170,7 +170,10 @@ export function TeacherAvailabilityPage() {
           <select
             className="input"
             value={dayId ?? ''}
-            onChange={(event) => setDayId(event.target.value === '' ? null : Number(event.target.value))}
+            onChange={(event) => {
+              setDayId(event.target.value === '' ? null : Number(event.target.value))
+              setPage(1)
+            }}
           >
             <option value="">كل الأيام</option>
             {sortedDays.map((day) => (
@@ -191,12 +194,13 @@ export function TeacherAvailabilityPage() {
           {allAvailabilityQuery.isError && <div className="banner banner--danger">{extractApiError(allAvailabilityQuery.error).message}</div>}
           <DataTable
             columns={overviewColumns}
-            rows={allAvailabilityQuery.data ?? []}
+            rows={allAvailabilityQuery.data?.items ?? []}
             rowKey={({ teacher }) => teacher.teacher_id}
             isLoading={commonLoading || allAvailabilityQuery.isLoading}
             emptyTitle="لا يوجد معلمون مسجّلون بعد"
             emptyHint="ستظهر أوقات التوفر هنا بعد إضافة ملفات المعلمين."
           />
+          {allAvailabilityQuery.data && <Pager meta={allAvailabilityQuery.data.meta} onPageChange={setPage} />}
         </>
       ) : (
         <>

@@ -43,13 +43,17 @@ export function useDirectory() {
   const teacherName = (id: number) => teachers.data?.items.find((t) => t.teacher_id === id)?.user?.name ?? localize(`معلم #${id}`)
   const className = (id: number) => classes.data?.items.find((c) => c.class_id === id)?.name ?? localize(`فصل #${id}`)
   const subjectName = (id: number) => subjects.data?.items.find((s) => s.subject_id === id)?.name ?? localize(`مادة #${id}`)
+  const subjectNameWithGrade = (id: number) => {
+    const subject = subjects.data?.items.find((item) => item.subject_id === id)
+    return subject ? `${subject.name}-${subject.grade_level}` : subjectName(id)
+  }
   const gradeComponentName = (id: number) => {
     const component = gradeComponents.data?.items.find((g) => g.grade_id === id)
     if (!component) return localize(`مكوّن #${id}`)
-    return `${component.name} — ${subjectName(component.subject_id)}`
+    return `${component.name} — ${subjectNameWithGrade(component.subject_id)}`
   }
 
   const userName = (id: number) => users.data?.items.find((u) => u.user_id === id)?.name ?? localize(`مستخدم #${id}`)
 
-  return { studentName, teacherName, className, subjectName, gradeComponentName, userName }
+  return { studentName, teacherName, className, subjectName, subjectNameWithGrade, gradeComponentName, userName }
 }

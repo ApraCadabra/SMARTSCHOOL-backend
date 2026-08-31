@@ -35,6 +35,7 @@ import type {
   TimetableEntry,
   TimetableCommitResult,
   TimetableGenerationResult,
+  TimetableValidationResult,
   User,
   WeekDay,
 } from './types'
@@ -74,8 +75,8 @@ export const UsersApi = {
 export const RolesApi = {
   list: (params: ListParams = {}) => api.get<Paged<Role>>('/roles', { params }).then((r) => r.data),
   get: (id: number) => api.get<Role>(`/roles/${id}`).then((r) => r.data),
-  create: (name: string) => api.post<Role>('/roles', { name }).then((r) => r.data),
-  update: (id: number, name: string) => api.patch<Role>(`/roles/${id}`, { name }).then((r) => r.data),
+  create: (data: { name: string; color: string }) => api.post<Role>('/roles', data).then((r) => r.data),
+  update: (id: number, data: Partial<{ name: string; color: string }>) => api.patch<Role>(`/roles/${id}`, data).then((r) => r.data),
   remove: (id: number) => api.delete(`/roles/${id}`),
   permissions: (id: number) => api.get<Permission[]>(`/roles/${id}/permissions`).then((r) => r.data),
   replacePermissions: (id: number, permission_ids: number[]) =>
@@ -93,6 +94,8 @@ export const TeachersApi = {
   list: (params: ListParams = {}) => api.get<Paged<Teacher>>('/teachers', { params }).then((r) => r.data),
   get: (id: number) => api.get<Teacher>(`/teachers/${id}`).then((r) => r.data),
   create: (user_id: number) => api.post<Teacher>('/teachers', { user_id }).then((r) => r.data),
+  createUser: (data: { name: string; email: string; password: string; phone_number?: string | null }) =>
+    api.post<Teacher>('/teachers/create-user', data).then((r) => r.data),
   remove: (id: number) => api.delete(`/teachers/${id}`),
   restore: (id: number) => api.post<Teacher>(`/teachers/${id}/restore`).then((r) => r.data),
   availability: (id: number, day_id?: number) =>
@@ -109,6 +112,8 @@ export const GuardiansApi = {
   list: (params: ListParams = {}) => api.get<Paged<Guardian>>('/guardians', { params }).then((r) => r.data),
   get: (id: number) => api.get<Guardian>(`/guardians/${id}`).then((r) => r.data),
   create: (user_id: number) => api.post<Guardian>('/guardians', { user_id }).then((r) => r.data),
+  createUser: (data: { name: string; email: string; password: string; phone_number?: string | null }) =>
+    api.post<Guardian>('/guardians/create-user', data).then((r) => r.data),
   remove: (id: number) => api.delete(`/guardians/${id}`),
   restore: (id: number) => api.post<Guardian>(`/guardians/${id}/restore`).then((r) => r.data),
   myStudents: () => api.get<Student[]>('/guardians/me/students').then((r) => r.data),
@@ -327,6 +332,8 @@ export const TimetableApi = {
     api.post<TimetableEntry>('/timetable', data).then((r) => r.data),
   commit: (data: { entries: { timetable_id: number; session_id: number }[] }) =>
     api.put<TimetableCommitResult>('/timetable/commit', data).then((r) => r.data),
+  validate: () =>
+    api.get<TimetableValidationResult>('/timetable/validation').then((r) => r.data),
   remove: (id: number) => api.delete(`/timetable/${id}`),
   generate: (data: { commit?: boolean }) =>
     api.post<TimetableGenerationResult>('/timetable/generate', data).then((r) => r.data),

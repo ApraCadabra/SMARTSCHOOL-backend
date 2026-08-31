@@ -9,6 +9,17 @@ export interface SearchOption {
   hint?: string
 }
 
+export interface SearchOptionsPage {
+  items: SearchOption[]
+  hasMore: boolean
+}
+
+type SearchOptionsResult = SearchOption[] | SearchOptionsPage
+
+function normalizeOptions(result: SearchOptionsResult): SearchOptionsPage {
+  return Array.isArray(result) ? { items: result, hasMore: false } : result
+}
+
 export function SearchSelect({
   value,
   onChange,
@@ -18,7 +29,7 @@ export function SearchSelect({
 }: {
   value: SearchOption | null
   onChange: (option: SearchOption | null) => void
-  loadOptions: (query: string) => Promise<SearchOption[]>
+  loadOptions: (query: string, page: number) => Promise<SearchOptionsResult>
   placeholder?: string
   disabled?: boolean
 }) {
@@ -26,7 +37,10 @@ export function SearchSelect({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [options, setOptions] = useState<SearchOption[]>([])
+  const [page, setPage] = useState(1)
+  const [hasMore, setHasMore] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
   const boxRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -39,14 +53,39 @@ export function SearchSelect({
 
   useEffect(() => {
     if (!open) return
-    setLoading(true)
+    let cancelled = false
     const handle = setTimeout(() => {
-      loadOptions(query)
-        .then(setOptions)
-        .finally(() => setLoading(false))
+      setLoading(true)
+      loadOptions(query, 1)
+        .then((result) => {
+          if (cancelled) return
+          const next = normalizeOptions(result)
+          setOptions(next.items)
+          setHasMore(next.hasMore)
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false)
+        })
     }, 220)
-    return () => clearTimeout(handle)
+    return () => {
+      cancelled = true
+      clearTimeout(handle)
+    }
   }, [query, open, loadOptions])
+
+  const loadMore = () => {
+    if (loadingMore || !hasMore) return
+    const nextPage = page + 1
+    setLoadingMore(true)
+    loadOptions(query, nextPage)
+      .then((result) => {
+        const next = normalizeOptions(result)
+        setOptions((current) => [...current, ...next.items.filter((item) => !current.some((existing) => existing.value === item.value))])
+        setPage(nextPage)
+        setHasMore(next.hasMore)
+      })
+      .finally(() => setLoadingMore(false))
+  }
 
   return (
     <div ref={boxRef} style={{ position: 'relative' }}>
@@ -54,7 +93,14 @@ export function SearchSelect({
         type="button"
         className="input"
         disabled={disabled}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (!open) {
+            setPage(1)
+            setHasMore(false)
+            setOptions([])
+          }
+          setOpen(!open)
+        }}
         style={{
           display: 'flex',
           justifyContent: 'space-between',
@@ -88,7 +134,12 @@ export function SearchSelect({
               autoFocus
               className="input"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setPage(1)
+                setHasMore(false)
+                setOptions([])
+              }}
               placeholder={t('اكتب للبحث...')}
             />
           </div>
@@ -128,6 +179,13 @@ export function SearchSelect({
                   {opt.hint && <span style={{ color: 'var(--ink-faint)', fontSize: 11.5 }}> — {opt.hint}</span>}
                 </button>
               ))}
+            {!loading && hasMore && (
+              <div style={{ padding: 8, borderTop: '1px solid var(--border)' }}>
+                <button type="button" className="btn btn--secondary btn--sm" style={{ width: '100%' }} onClick={loadMore} disabled={loadingMore}>
+                  {loadingMore ? <span className="spinner" /> : t('عرض المزيد')}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

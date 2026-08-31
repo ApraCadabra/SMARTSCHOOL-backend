@@ -70,3 +70,10 @@ class TimetableCommitResult(BaseModel):
     valid: bool
     entries: list[Timetable]
     conflicts: list[TimetableConflict]
+
+
+class TimetableValidationResult(BaseModel):
+    """Validation result for the persisted timetable, without changing it."""
+
+    valid: bool
+    conflicts: list[TimetableConflict]

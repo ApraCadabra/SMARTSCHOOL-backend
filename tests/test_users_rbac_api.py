@@ -97,7 +97,7 @@ def test_role_permission_replacement_and_security_changes_are_audited(
     role = client.post(
         "/api/v1/roles",
         headers=admin_headers,
-        json={"name": "Custom"},
+        json={"name": "Custom", "color": "#1D4ED8"},
     )
     permission = client.post(
         "/api/v1/permissions",
@@ -105,6 +105,7 @@ def test_role_permission_replacement_and_security_changes_are_audited(
         json={"name": "custom.read"},
     )
     assert role.status_code == 201
+    assert role.json()["color"] == "#1D4ED8"
     assert permission.status_code == 201
 
     assigned = client.put(
@@ -114,6 +115,14 @@ def test_role_permission_replacement_and_security_changes_are_audited(
     )
     assert assigned.status_code == 200
     assert [item["name"] for item in assigned.json()] == ["custom.read"]
+
+    recolored = client.patch(
+        f"/api/v1/roles/{role.json()['role_id']}",
+        headers=admin_headers,
+        json={"color": "#DC2626"},
+    )
+    assert recolored.status_code == 200
+    assert recolored.json()["color"] == "#DC2626"
 
     async def audited_actions() -> set[str]:
         async with async_session_maker() as session:

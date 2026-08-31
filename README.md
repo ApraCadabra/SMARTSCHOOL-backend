@@ -140,6 +140,6 @@ Student imports accept UTF-8 CSV files with the required headers
 creates a validated job; commit it through the import job endpoint after resolving
 any duplicate-review findings. Imported students are intentionally unverified.
 
-Report cards are protected Arabic/RTL PDFs. Set `SMARTSCHOOL_REPORT_FONT_PATH` to an
-installed Arabic-capable TrueType font in each deployment; the supplied default is a
-common Linux Noto Sans location.
+Report cards use Arabic/RTL and Latin text. Set `SMARTSCHOOL_REPORT_FONT_PATH` and
+`SMARTSCHOOL_REPORT_LATIN_FONT_PATH` to installed Arabic-capable and Latin-capable
+TrueType fonts respectively; the Docker image supplies matching Noto Sans fonts.
