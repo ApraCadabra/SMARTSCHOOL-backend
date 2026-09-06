@@ -47,7 +47,7 @@ def seed_grading_context(client: TestClient, seed_account) -> dict[str, object]:
     assigned_user = seed_account(
         email="assigned-grading-teacher@example.com",
         role_name="Teacher",
-        permissions=("student_grades.read", "student_grades.manage", "reports.read"),
+        permissions=("grades.read", "student_grades.read", "student_grades.manage", "reports.read"),
     )
     other_user = add_user_to_existing_role("other-grading-teacher@example.com", "Teacher")
     guardian_user = seed_account(
@@ -83,6 +83,7 @@ def seed_grading_context(client: TestClient, seed_account) -> dict[str, object]:
         "year_id": year_id,
         "class_id": class_id,
         "other_class_id": other_class_id,
+        "other_teacher_id": other_teacher_id,
         "subject_id": subject_id,
         "student_id": student_id,
         "other_student_id": other_student_id,
@@ -167,6 +168,77 @@ def test_grade_list_search_filters_by_name(client: TestClient, seed_account) -> 
     )
     assert unmatched.status_code == 200
     assert unmatched.json()["items"] == []
+
+
+def test_teacher_grade_reads_are_limited_to_assigned_subjects_and_students(
+    client: TestClient, seed_account
+) -> None:
+    context = seed_grading_context(client, seed_account)
+    assigned_grade_id = create_grade(
+        client, context["admin_headers"], context["subject_id"]
+    )
+    other_subject_id = create_subject(client, context["admin_headers"], name="Science")
+    other_assignment = client.post(
+        "/api/v1/class-subjects",
+        headers=context["admin_headers"],
+        json={
+            "class_id": context["other_class_id"],
+            "subject_id": other_subject_id,
+            "teacher_id": context["other_teacher_id"],
+        },
+    )
+    assert other_assignment.status_code == 201, other_assignment.text
+    other_grade_id = create_grade(
+        client, context["admin_headers"], other_subject_id
+    )
+
+    assigned_student_grade = client.post(
+        "/api/v1/student-grades",
+        headers=context["admin_headers"],
+        json={
+            "grade_id": assigned_grade_id,
+            "student_id": context["student_id"],
+            "academic_year_id": context["year_id"],
+            "semester": 1,
+            "value": 40,
+        },
+    )
+    assert assigned_student_grade.status_code == 201, assigned_student_grade.text
+    other_student_grade = client.post(
+        "/api/v1/student-grades",
+        headers=context["admin_headers"],
+        json={
+            "grade_id": other_grade_id,
+            "student_id": context["other_student_id"],
+            "academic_year_id": context["year_id"],
+            "semester": 1,
+            "value": 40,
+        },
+    )
+    assert other_student_grade.status_code == 201, other_student_grade.text
+
+    grades = client.get("/api/v1/grades", headers=context["teacher_headers"])
+    assert grades.status_code == 200, grades.text
+    assert [item["grade_id"] for item in grades.json()["items"]] == [assigned_grade_id]
+
+    hidden_grade = client.get(
+        f"/api/v1/grades/{other_grade_id}", headers=context["teacher_headers"]
+    )
+    assert hidden_grade.status_code == 403
+
+    student_grades = client.get(
+        "/api/v1/student-grades", headers=context["teacher_headers"]
+    )
+    assert student_grades.status_code == 200, student_grades.text
+    assert [item["student_grade_id"] for item in student_grades.json()["items"]] == [
+        assigned_student_grade.json()["student_grade_id"]
+    ]
+
+    hidden_student_grade = client.get(
+        f"/api/v1/student-grades/{other_student_grade.json()['student_grade_id']}",
+        headers=context["teacher_headers"],
+    )
+    assert hidden_student_grade.status_code == 403
 
 
 def test_grade_and_student_grade_filters_by_grade_level_and_class(

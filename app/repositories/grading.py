@@ -32,6 +32,18 @@ class GradingRepository:
             statement = statement.with_for_update()
         return await self.session.scalar(statement)
 
+    async def teacher_teaches_subject(self, *, teacher_id: int, subject_id: int) -> bool:
+        return (
+            await self.session.scalar(
+                select(ClassSubject.class_subject_id)
+                .where(
+                    ClassSubject.teacher_id == teacher_id,
+                    ClassSubject.subject_id == subject_id,
+                )
+                .limit(1)
+            )
+        ) is not None
+
     async def list_grades(
         self,
         *,
@@ -41,6 +53,7 @@ class GradingRepository:
         grade_level: int | None,
         search: str | None = None,
         include_deleted: bool,
+        teacher_id: int | None,
     ) -> tuple[list[Grade], int]:
         filters = [] if include_deleted else [Grade.deleted_at.is_(None)]
         filters.append(Subject.deleted_at.is_(None))
@@ -51,16 +64,22 @@ class GradingRepository:
         if search:
             pattern = f"%{search.casefold()}%"
             filters.append(func.lower(Grade.name).like(pattern))
+        statement = select(Grade).join(Grade.subject)
+        count = select(func.count(Grade.grade_id)).join(Grade.subject)
+        if teacher_id is not None:
+            filters.append(ClassSubject.teacher_id == teacher_id)
+            statement = statement.join(ClassSubject, ClassSubject.subject_id == Grade.subject_id)
+            count = count.join(ClassSubject, ClassSubject.subject_id == Grade.subject_id).with_only_columns(
+                func.count(func.distinct(Grade.grade_id))
+            )
         statement = (
-            select(Grade)
-            .join(Grade.subject)
-            .where(*filters)
+            statement.where(*filters)
             .options(selectinload(Grade.subject))
             .order_by(Grade.subject_id, Grade.name, Grade.grade_id)
             .offset(offset)
             .limit(limit)
         )
-        count = select(func.count(Grade.grade_id)).join(Grade.subject).where(*filters)
+        count = count.where(*filters)
         return (
             list((await self.session.scalars(statement)).all()),
             int((await self.session.scalar(count)) or 0),

@@ -50,6 +50,7 @@ class GradingService:
         include_deleted: bool,
     ) -> PagedGrades:
         self._require_admin_for_deleted(actor, include_deleted)
+        _, teacher = await self._grade_scope(actor)
         rows, total = await self.grading.list_grades(
             offset=(page - 1) * page_size,
             limit=page_size,
@@ -57,6 +58,7 @@ class GradingService:
             grade_level=grade_level,
             search=search,
             include_deleted=include_deleted,
+            teacher_id=teacher,
         )
         return PagedGrades(
             items=rows, meta=pagination_meta(page=page, page_size=page_size, total_items=total)
@@ -69,6 +71,7 @@ class GradingService:
         grade = await self.grading.get_grade(grade_id, include_deleted=include_deleted)
         if grade is None or grade.subject.deleted_at is not None:
             raise NotFoundError("Grade not found", code="GRADE_NOT_FOUND")
+        await self._authorize_grade_read(actor, grade)
         return grade
 
     async def create_grade(self, data: GradeCreateRequest, actor: Principal) -> Grade:
@@ -570,6 +573,13 @@ class GradingService:
             teacher_id=teacher.teacher_id, class_id=class_id, subject_id=subject_id
         ):
             raise ForbiddenError("Teacher may grade only assigned class subjects")
+
+    async def _authorize_grade_read(self, actor: Principal, grade: Grade) -> None:
+        _, teacher = await self._grade_scope(actor)
+        if teacher is not None and not await self.grading.teacher_teaches_subject(
+            teacher_id=teacher, subject_id=grade.subject_id
+        ):
+            raise ForbiddenError("Teacher may access only assigned subject grades")
 
     async def _authorize_student_grade(self, actor: Principal, result: StudentGrade) -> None:
         guardian, teacher = await self._grade_scope(actor)

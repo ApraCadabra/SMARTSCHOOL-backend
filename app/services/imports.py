@@ -59,6 +59,7 @@ class ImportService:
                 rows=normalized,
                 summary={**summary, "duplicates": duplicates},
                 errors=errors,
+                created_at=datetime.now(UTC),
             )
         )
         await self.audit_logs.add(
