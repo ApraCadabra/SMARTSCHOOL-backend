@@ -89,6 +89,7 @@ class TimetableService:
         session, class_subject = await self._active_references(
             data.session_id, data.class_subject_id, for_update=True
         )
+        await self._ensure_session_count_can_increase(class_subject)
         await self._validate_entry(session, class_subject)
         try:
             entry = await self.timetable.add_timetable(
@@ -125,6 +126,10 @@ class TimetableService:
         session, class_subject = await self._active_references(
             next_session_id, next_class_subject_id, for_update=True
         )
+        if next_class_subject_id != entry.class_subject_id:
+            previous_class_subject = entry.class_subject
+            await self._ensure_session_count_can_decrease(previous_class_subject)
+            await self._ensure_session_count_can_increase(class_subject)
         await self._validate_entry(session, class_subject, exclude_timetable_id=entry.timetable_id)
         changes: dict[str, object] = {}
         for field_name, value in (
@@ -155,6 +160,7 @@ class TimetableService:
         entry = await self.timetable.get_timetable(timetable_id, for_update=True)
         if entry is None:
             raise NotFoundError("Timetable entry not found", code="TIMETABLE_NOT_FOUND")
+        await self._ensure_session_count_can_decrease(entry.class_subject)
         class_subject_id = entry.class_subject_id
         await self.timetable.delete_timetable(entry)
         await self.notifications.notify_timetable_change(
@@ -337,6 +343,28 @@ class TimetableService:
             raise ConflictError(
                 "The class or teacher is already scheduled in the selected session",
                 code="TIMETABLE_SLOT_CONFLICT",
+            )
+
+    async def _ensure_session_count_can_increase(self, class_subject: ClassSubject) -> None:
+        entries = await self.timetable.list_timetable_for_class_subject(
+            class_subject.class_subject_id
+        )
+        required = class_subject.subject.number_of_sessions
+        if len(entries) >= required:
+            raise ConflictError(
+                "The subject already has its required number of sessions",
+                code="SUBJECT_SESSION_COUNT_EXCEEDED",
+            )
+
+    async def _ensure_session_count_can_decrease(self, class_subject: ClassSubject) -> None:
+        entries = await self.timetable.list_timetable_for_class_subject(
+            class_subject.class_subject_id
+        )
+        required = class_subject.subject.number_of_sessions
+        if len(entries) <= required:
+            raise ConflictError(
+                "The subject must keep its required number of sessions",
+                code="SUBJECT_SESSION_COUNT_BELOW_REQUIRED",
             )
 
     async def _draft_conflicts(
